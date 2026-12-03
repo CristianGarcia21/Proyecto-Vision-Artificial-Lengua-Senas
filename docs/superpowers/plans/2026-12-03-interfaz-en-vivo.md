@@ -62,7 +62,7 @@ Tests: `*.test.ts` junto a cada módulo puro (`wordBuilder`, `phrase`, `preferen
 
 ---
 
-### Tarea 1: tokens, fuentes y estilos base
+### Task 1: tokens, fuentes y estilos base
 
 **Archivos:** modificar `frontend/index.html`; reescribir `frontend/src/index.css`.
 
@@ -83,7 +83,7 @@ Tests: `*.test.ts` junto a cada módulo puro (`wordBuilder`, `phrase`, `preferen
 
 ---
 
-### Tarea 2: progreso de la letra y edición del texto en `wordBuilder`
+### Task 2: progreso de la letra y edición del texto en `wordBuilder`
 
 **Archivos:** modificar `frontend/src/features/recognition/wordBuilder.ts` y `wordBuilder.test.ts`.
 
@@ -118,7 +118,7 @@ it('editText no vuelve a escribir la letra sostenida', () => {
 
 ---
 
-### Tarea 3: `phrase.ts` y `preferences.ts`
+### Task 3: `phrase.ts` y `preferences.ts`
 
 **Archivos:** crear `frontend/src/features/recognition/phrase.ts`, `phrase.test.ts`, `preferences.ts` y `preferences.test.ts`.
 
@@ -168,7 +168,7 @@ expect(() => savePreferences({ setItem: () => { throw new Error('lleno') } }, DE
 
 ---
 
-### Tarea 4: atajos de teclado
+### Task 4: atajos de teclado
 
 **Archivos:** crear `frontend/src/features/recognition/shortcuts.ts` y `shortcuts.test.ts`.
 
@@ -195,7 +195,7 @@ expect(shortcutFor('s', 'BODY', { ...none, ctrl: true })).toBeNull()
 
 ---
 
-### Tarea 5: voz en español
+### Task 5: voz en español
 
 **Archivos:** crear `frontend/src/features/recognition/useSpeech.ts` y `useSpeech.test.ts`.
 
@@ -221,7 +221,7 @@ expect(pickVoice([{ lang: 'en-US' }])).toBeNull()
 
 ---
 
-### Tarea 6: reconexión del socket, FPS configurable y espejo
+### Task 6: reconexión del socket, FPS configurable y espejo
 
 **Archivos:** modificar `frontend/src/api/recognitionSocket.ts`, `frontend/src/features/camera/captureFrame.ts` y `frontend/src/features/recognition/useLiveRecognition.ts`. Test nuevo: `frontend/src/api/recognitionSocket.test.ts`.
 
@@ -250,7 +250,7 @@ expect([0, 1, 2, 3, 4, 10].map(reconnectDelay)).toEqual([2000, 4000, 8000, 16000
 
 ---
 
-### Tarea 7: `CameraView` y overlay nuevo
+### Task 7: `CameraView` y overlay nuevo
 
 **Archivos:** crear `frontend/src/features/recognition/CameraView.tsx`; modificar `DetectionOverlay.tsx`.
 
@@ -281,7 +281,7 @@ expect([0, 1, 2, 3, 4, 10].map(reconnectDelay)).toEqual([2000, 4000, 8000, 16000
 
 ---
 
-### Tarea 8: `PhraseDisplay` y `ActionBar`
+### Task 8: `PhraseDisplay` y `ActionBar`
 
 **Archivos:** crear `frontend/src/features/recognition/PhraseDisplay.tsx` y `ActionBar.tsx`.
 
@@ -324,7 +324,7 @@ expect([0, 1, 2, 3, 4, 10].map(reconnectDelay)).toEqual([2000, 4000, 8000, 16000
 
 ---
 
-### Tarea 9: panel Detalles
+### Task 9: panel Detalles
 
 **Archivos:** crear `frontend/src/features/recognition/DetailsSheet.tsx`; borrar `PredictionPanel.tsx`.
 
@@ -355,7 +355,7 @@ expect([0, 1, 2, 3, 4, 10].map(reconnectDelay)).toEqual([2000, 4000, 8000, 16000
 
 ---
 
-### Tarea 10: armar la página, verificar y abrir el PR
+### Task 10: armar la página, verificar y abrir el PR
 
 **Archivos:** reescribir `frontend/src/features/recognition/LiveRecognitionPage.tsx`; modificar `frontend/src/App.tsx`.
 
