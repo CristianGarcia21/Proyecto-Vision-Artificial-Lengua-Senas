@@ -34,6 +34,19 @@ Se excluyen G, H, J, Ñ, S y Z porque tienen movimiento: su diferencia media ent
 consecutivos (15 a 36) está muy por encima del resto (6 a 11), y en la inspección visual la
 mano cambia de forma o se desplaza. Ver `training/lsc70.py`.
 
+## Entrenar el clasificador (issues #20, #21)
+
+Etapa 1, backbone congelado (solo se entrena la capa final):
+
+```bash
+python -m training.train_classifier --run-name mnv3l_etapa1
+```
+
+Guarda en `runs/<run-name>/` el mejor checkpoint (`best.pt`, con pesos y metadatos:
+arquitectura, letras y tamaño de imagen), `history.csv` y `metrics.json`.
+La lógica reutilizable (modelo, transformaciones, early stopping, checkpoints) está en
+`training/classifier.py`.
+
 ## Estructura (cada script lo crea su issue)
 
 | Script | Qué hace | Issue |
