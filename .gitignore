@@ -29,3 +29,6 @@ dist/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Espacio de trabajo de los planes (superpowers)
+.superpowers/

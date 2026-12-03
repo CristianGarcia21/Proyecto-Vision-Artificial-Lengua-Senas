@@ -49,3 +49,23 @@ export function nextWordState(
     lastCommitted: shouldCommit ? reading.letter : state.lastCommitted,
   }
 }
+
+/**
+ * Cuánto falta para confirmar la letra que se está sosteniendo (0 a 1).
+ * `null` si no hay candidata o si esa letra ya se escribió.
+ */
+export function letterProgress(
+  state: WordBuilderState,
+  options: WordBuilderOptions,
+): { letter: string; progress: number } | null {
+  if (state.candidate === null || state.candidate === state.lastCommitted) return null
+  return { letter: state.candidate, progress: Math.min(state.streak / options.stableFrames, 1) }
+}
+
+/**
+ * Edita el texto a mano (espacio, borrar, letras manuales). Conserva la racha y la última letra
+ * confirmada para que borrar no vuelva a escribir la letra que se sigue sosteniendo.
+ */
+export function editText(state: WordBuilderState, edit: (text: string) => string): WordBuilderState {
+  return { ...state, text: edit(state.text) }
+}

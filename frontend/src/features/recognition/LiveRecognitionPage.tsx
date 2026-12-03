@@ -1,61 +1,217 @@
-import { useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
+import type { FrameAnalysis } from '../../api/types'
 import { useWebcam } from '../camera/useWebcam'
-import { DetectionOverlay } from './DetectionOverlay'
-import { PredictionPanel } from './PredictionPanel'
+import { ActionBar } from './ActionBar'
+import { CameraView } from './CameraView'
+import { DetailsSheet } from './DetailsSheet'
+import { appendLetter, appendSpace, deleteLast, insertText, toSentenceCase } from './phrase'
+import { PhraseDisplay, type ReadingStatus } from './PhraseDisplay'
+import { usePreferences, type ViewMode } from './preferences'
+import { shortcutFor } from './shortcuts'
 import { useLiveRecognition } from './useLiveRecognition'
-import { initialWordState, nextWordState } from './wordBuilder'
+import { useSpeech } from './useSpeech'
+import { editText, initialWordState, letterProgress, nextWordState } from './wordBuilder'
 
-const WORD_OPTIONS = { stableFrames: 8, minConfidence: 0.6 }
+const STABLE_FRAMES = 8
+const ALTERNATIVE_MIN = 0.15
+const UNDO_MS = 5000
 
-export function LiveRecognitionPage() {
+const QUICK_PHRASES = [
+  'Hola',
+  'Gracias',
+  'No puedo hablar, uso señas',
+  '¿Me puede escribir?',
+  'Necesito ayuda',
+]
+
+const MODES: { id: ViewMode; label: string }[] = [
+  { id: 'board', label: 'Pizarra' },
+  { id: 'camera', label: 'Cámara' },
+]
+
+function readingStatus(analysis: FrameAnalysis | null, minConfidence: number): ReadingStatus {
+  const prediction = analysis?.hands[0]?.prediction
+  if (!analysis?.hands.length || !prediction) return 'no-hand'
+  return prediction.confidence < minConfidence ? 'low-confidence' : 'reading'
+}
+
+/** Vista En vivo "Deletrea" (spec docs/superpowers/specs/2026-12-03-interfaz-design.md). */
+export function LiveRecognitionPage({ onOpenLab }: { onOpenLab: () => void }) {
   const webcam = useWebcam()
-  const [showMasks, setShowMasks] = useState(false)
+  const speech = useSpeech()
+  const [prefs, setPrefs] = usePreferences()
   const [wordState, setWordState] = useState(initialWordState)
-  const { analysis, status, fps } = useLiveRecognition(
+  const [detailsOpen, setDetailsOpen] = useState(false)
+  const [undo, setUndo] = useState<string | null>(null)
+
+  const wordOptions = { stableFrames: STABLE_FRAMES, minConfidence: prefs.minConfidence }
+  const { minConfidence } = prefs
+
+  const { analysis, status: socketStatus, fps } = useLiveRecognition(
     webcam.videoRef,
     webcam.status === 'active',
+    { fps: prefs.fps, mirror: prefs.mirrorSent },
     (result) => {
       const prediction = result.hands[0]?.prediction ?? null
-      setWordState((state) => nextWordState(state, prediction, WORD_OPTIONS))
+      setWordState((state) =>
+        nextWordState(state, prediction, { stableFrames: STABLE_FRAMES, minConfidence }),
+      )
     },
   )
 
-  return (
-    <section className="live">
-      <div className="toolbar">
-        {webcam.status === 'active' ? (
-          <button type="button" onClick={webcam.stop}>
-            Detener cámara
-          </button>
-        ) : (
-          <button type="button" onClick={webcam.start} disabled={webcam.status === 'starting'}>
-            Iniciar cámara
-          </button>
-        )}
-        <label>
-          <input
-            type="checkbox"
-            checked={showMasks}
-            onChange={(e) => setShowMasks(e.target.checked)}
-          />
-          Mostrar máscara
-        </label>
-        <span className={`badge badge-${status}`}>WebSocket: {status}</span>
-        {webcam.error && <span className="error">{webcam.error}</span>}
-      </div>
+  const text = wordState.text
+  const edit = useCallback((change: (t: string) => string) => setWordState((s) => editText(s, change)), [])
+  const canSpeak = text.trim() !== ''
 
-      <div className="stage">
-        <div className="video-wrapper">
-          <video ref={webcam.videoRef} muted playsInline />
-          <DetectionOverlay analysis={analysis} showMasks={showMasks} />
+  const speak = useCallback(() => {
+    if (speech.speaking) speech.stop()
+    else if (canSpeak) speech.speak(toSentenceCase(text))
+  }, [speech, canSpeak, text])
+
+  const clearAll = () => {
+    setUndo(text)
+    edit(() => '')
+  }
+
+  useEffect(() => {
+    if (undo === null) return
+    const timer = window.setTimeout(() => setUndo(null), UNDO_MS)
+    return () => window.clearTimeout(timer)
+  }, [undo])
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const target = e.target instanceof HTMLElement ? e.target.tagName : ''
+      const action = shortcutFor(e.key, target, { ctrl: e.ctrlKey, meta: e.metaKey, alt: e.altKey })
+      if (!action) return
+      e.preventDefault()
+      if (action.kind === 'space') edit(appendSpace)
+      else if (action.kind === 'delete') edit(deleteLast)
+      else if (action.kind === 'speak') speak()
+      else edit((t) => appendLetter(t, action.letter))
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [edit, speak])
+
+  const prediction = analysis?.hands[0]?.prediction ?? null
+  const second = prediction?.top_k[1]
+  const alternative = second && second[1] >= ALTERNATIVE_MIN ? second[0] : null
+  const mode = prefs.mode
+  const camera = mode === 'camera'
+
+  const actionBar = (
+    <ActionBar
+      variant={mode}
+      speech={speech}
+      canSpeak={canSpeak}
+      onSpeak={speak}
+      onSpace={() => edit(appendSpace)}
+      onDelete={() => edit(deleteLast)}
+      onLetter={(letter) => edit((t) => appendLetter(t, letter))}
+    />
+  )
+
+  return (
+    <div className={`live live--${mode}`}>
+      <header className="topbar">
+        <h1 className="brand" translate="no">
+          Deletrea
+        </h1>
+        <div className="topbar__actions">
+          <nav className="segmented" aria-label="Modo de vista">
+            {MODES.map((m) => (
+              <button
+                key={m.id}
+                type="button"
+                aria-pressed={mode === m.id}
+                onClick={() => setPrefs({ mode: m.id })}
+              >
+                {m.label}
+              </button>
+            ))}
+          </nav>
+          <button
+            type="button"
+            className="pill"
+            aria-expanded={detailsOpen}
+            onClick={() => setDetailsOpen((open) => !open)}
+          >
+            Detalles
+          </button>
         </div>
-        <PredictionPanel
+      </header>
+
+      <main className="live__main">
+        <CameraView
+          webcam={webcam}
           analysis={analysis}
-          fps={fps}
-          word={wordState.text}
-          onClearWord={() => setWordState(initialWordState)}
+          socketStatus={socketStatus}
+          mirrorSent={prefs.mirrorSent}
+          showMask={prefs.showMask}
+          onToggleMirror={() => setPrefs({ mirrorSent: !prefs.mirrorSent })}
+          variant={mode}
         />
-      </div>
-    </section>
+
+        <section className="live__phrase-column" key={mode} aria-label="Frase">
+          <PhraseDisplay
+            text={text}
+            pending={letterProgress(wordState, wordOptions)}
+            alternative={alternative}
+            status={readingStatus(analysis, minConfidence)}
+            variant={mode}
+            onClearAll={clearAll}
+          />
+
+          {!camera && (
+            <div className="quick-phrases">
+              <span className="label" id="quick-label">
+                Frases rápidas
+              </span>
+              <ul className="quick-phrases__list" aria-labelledby="quick-label">
+                {QUICK_PHRASES.map((phrase) => (
+                  <li key={phrase}>
+                    <button type="button" className="pill" onClick={() => edit((t) => insertText(t, phrase))}>
+                      {phrase}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {camera && actionBar}
+        </section>
+      </main>
+
+      {!camera && actionBar}
+
+      {undo !== null && (
+        <div className="toast" role="status">
+          Frase borrada
+          <button
+            type="button"
+            className="pill"
+            onClick={() => {
+              edit(() => undo)
+              setUndo(null)
+            }}
+          >
+            Deshacer
+          </button>
+        </div>
+      )}
+
+      <DetailsSheet
+        open={detailsOpen}
+        onClose={() => setDetailsOpen(false)}
+        analysis={analysis}
+        receivedFps={fps}
+        prefs={prefs}
+        onPrefsChange={setPrefs}
+        text={text}
+        onOpenLab={onOpenLab}
+      />
+    </div>
   )
 }
