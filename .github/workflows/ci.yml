@@ -23,6 +23,8 @@ jobs:
           cache: pip
           cache-dependency-path: backend/pyproject.toml
       - run: pip install -e ".[dev]"
+      # PyTorch CPU para los tests de entrenamiento (training/), sin CUDA para que sea liviano.
+      - run: pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
       - run: ruff check src tests training
       - run: ruff format --check src tests training
       - run: pytest
