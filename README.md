@@ -48,6 +48,20 @@ pytest                         # tests
 ruff check src tests           # lint
 ```
 
+**Reconocer letras reales** con el clasificador entrenado (#10). Necesita las dependencias de
+PyTorch y el modelo exportado en `backend/models/` (ver
+[backend/training/README.md](backend/training/README.md)); los pesos no están en el repo.
+
+```bash
+pip install -e ".[dev,ml]"
+# PowerShell: $env:LSC_DETECTOR="center"; $env:LSC_CLASSIFIER="mobilenet"
+LSC_DETECTOR=center LSC_CLASSIFIER=mobilenet uvicorn lsc_vision.api.main:app --reload
+```
+
+`center` es un detector provisional que toma el cuadrado del centro de la imagen como la mano
+(pon la mano dentro del marco de la interfaz) hasta que esté el detector YOLO (#3). Usa GPU si
+hay; si no, CPU.
+
 **Frontend** (Node 20 o superior):
 
 ```bash
