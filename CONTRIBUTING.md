@@ -26,14 +26,34 @@ compañero antes de mezclarlo.
 
 ## Tablero
 
-Tablero del proyecto en GitHub Projects, columnas por `Status`:
+Tablero: https://github.com/users/CristianGarcia21/projects/4
 
-`Todo` → `In Progress` → `Done`
+Las tarjetas se arrastran entre columnas según su estado:
 
-- Cada issue tiene **Frente** (A, B o Compartido) y **Día** (1 a 7).
-- Al empezar un issue: asignártelo y moverlo a `In Progress`.
-- Al mezclar el PR con `Closes #N`, el issue se cierra y pasa a `Done` solo.
-- Vista recomendada: tablero agrupado por `Status` y filtrado por tu frente.
+`Todo` → `In Progress` → `In Review` → `Done`
+
+| Vista | Para qué |
+|---|---|
+| **Tablero** | Tarjetas de todo el equipo (sin épicas) |
+| **Cristian · Frente B** / **jgarciarf2 · Frente A** | Solo tus tarjetas: tu día a día |
+| **Épicas** | Avance de cada frente con la barra de sub-issues |
+| **Tabla completa** | Todo en tabla, para ordenar y editar campos rápido |
+
+Organización:
+
+- **Épicas** (#28, #29, #30): una por frente. Sus sub-issues son los issues del frente.
+- **Sub-issues**: los issues grandes están divididos en partes que se pueden hacer en paralelo
+  (p. ej. #9 CNN → etapa 1, etapa 2, evaluación, segundo backbone).
+- **Dependencias** ("bloqueado por"): marcan qué no se puede empezar hasta terminar otro.
+  Si algo está bloqueado, avanza con el adaptador `fake` o toma otra tarjeta del mismo día.
+- Campos: **Frente**, **Día** (1 a 7), **Prioridad** (P0 crítica, P1, P2) y **Tamaño** (S, M, L).
+  Primero las P0 de tu día.
+
+Ciclo de una tarjeta:
+
+1. Arrástrala a `In Progress` al empezar (ya está asignada a su dueño).
+2. Abre el PR con `Closes #N` y muévela a `In Review`.
+3. Al mezclar el PR, el issue se cierra y la tarjeta pasa a `Done` sola.
 
 ## Ramas y commits
 
