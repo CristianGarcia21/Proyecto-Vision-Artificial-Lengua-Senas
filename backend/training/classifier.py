@@ -140,14 +140,29 @@ def count_parameters(model: nn.Module) -> tuple[int, int]:
     return trainable, sum(p.numel() for p in model.parameters())
 
 
-def build_transforms(train: bool, image_size: int = 224) -> transforms.Compose:
+AUGMENTATIONS = ("base", "strong")
+
+
+def build_transforms(
+    train: bool, image_size: int = 224, augment: str = "base"
+) -> transforms.Compose:
     """Aumentos de datos para entrenamiento; solo redimensionar y normalizar para evaluar.
+
+    - `base`: recorte, rotación y color moderados.
+    - `strong`: además perspectiva, recorte más agresivo, escala de grises ocasional y borrado
+      aleatorio de zonas (simula oclusiones). Pensado para reducir el sobreajuste.
 
     No se usa volteo horizontal: cambiaría la mano dominante y algunas letras dependen de la
     orientación.
     """
+    if augment not in AUGMENTATIONS:
+        raise ValueError(f"Aumento desconocido: {augment}. Opciones: {AUGMENTATIONS}")
     normalize = transforms.Normalize(IMAGENET_MEAN, IMAGENET_STD)
-    if train:
+    if not train:
+        return transforms.Compose(
+            [transforms.Resize((image_size, image_size)), transforms.ToTensor(), normalize]
+        )
+    if augment == "base":
         return transforms.Compose(
             [
                 transforms.RandomResizedCrop(image_size, scale=(0.75, 1.0), ratio=(0.9, 1.1)),
@@ -158,8 +173,62 @@ def build_transforms(train: bool, image_size: int = 224) -> transforms.Compose:
             ]
         )
     return transforms.Compose(
-        [transforms.Resize((image_size, image_size)), transforms.ToTensor(), normalize]
+        [
+            transforms.RandomResizedCrop(image_size, scale=(0.6, 1.0), ratio=(0.8, 1.25)),
+            transforms.RandomPerspective(distortion_scale=0.25, p=0.5),
+            transforms.RandomRotation(15),
+            transforms.ColorJitter(brightness=0.4, contrast=0.4, saturation=0.35, hue=0.05),
+            transforms.RandomGrayscale(p=0.1),
+            transforms.ToTensor(),
+            normalize,
+            transforms.RandomErasing(p=0.3, scale=(0.02, 0.15)),
+        ]
     )
+
+
+MIXES = ("none", "mixup", "cutmix", "both")
+
+
+def mix_batch(
+    images: torch.Tensor, targets: torch.Tensor, mode: str, generator: torch.Generator | None = None
+) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, float]:
+    """Mixup (mezcla dos imágenes) o CutMix (pega un recorte de otra imagen).
+
+    Devuelve las imágenes mezcladas, las etiquetas de cada par y la proporción `lam` de la
+    primera. La pérdida se calcula como `lam * L(y_a) + (1 - lam) * L(y_b)`.
+    """
+    if mode not in MIXES:
+        raise ValueError(f"Mezcla desconocida: {mode}. Opciones: {MIXES}")
+    if mode == "none":
+        return images, targets, targets, 1.0
+    if mode == "both":
+        mode = "mixup" if torch.rand(1, generator=generator).item() < 0.5 else "cutmix"
+
+    perm = torch.randperm(images.size(0), generator=generator).to(images.device)
+    alpha = 0.2 if mode == "mixup" else 1.0
+    lam = float(torch.distributions.Beta(alpha, alpha).sample())
+
+    if mode == "mixup":
+        mixed = lam * images + (1 - lam) * images[perm]
+        return mixed, targets, targets[perm], lam
+
+    _, _, h, w = images.shape
+    cut_h, cut_w = int(h * (1 - lam) ** 0.5), int(w * (1 - lam) ** 0.5)
+    cy = int(torch.randint(h, (1,), generator=generator))
+    cx = int(torch.randint(w, (1,), generator=generator))
+    y1, y2 = max(cy - cut_h // 2, 0), min(cy + cut_h // 2, h)
+    x1, x2 = max(cx - cut_w // 2, 0), min(cx + cut_w // 2, w)
+    mixed = images.clone()
+    mixed[:, :, y1:y2, x1:x2] = images[perm, :, y1:y2, x1:x2]
+    lam = 1 - (y2 - y1) * (x2 - x1) / (h * w)  # proporción real tras recortar en los bordes
+    return mixed, targets, targets[perm], lam
+
+
+def set_dropout(model: nn.Module, p: float) -> None:
+    """Cambia la probabilidad de todas las capas Dropout del modelo."""
+    for module in model.modules():
+        if isinstance(module, nn.Dropout):
+            module.p = p
 
 
 @dataclass
@@ -174,8 +243,12 @@ def run_epoch(
     device: torch.device,
     optimizer: torch.optim.Optimizer | None = None,
     scaler: torch.amp.GradScaler | None = None,
+    mix: str = "none",
 ) -> EpochMetrics:
-    """Una pasada por el loader. Entrena si se da `optimizer`; si no, solo evalúa."""
+    """Una pasada por el loader. Entrena si se da `optimizer`; si no, solo evalúa.
+
+    Con `mix` distinto de "none", la accuracy de entrenamiento se pondera según la mezcla.
+    """
     training = optimizer is not None
     model.train(training)
     if training:
@@ -183,14 +256,17 @@ def run_epoch(
     use_amp = device.type == "cuda"
     criterion = nn.CrossEntropyLoss(label_smoothing=0.1 if training else 0.0)
 
-    total_loss, correct, seen = 0.0, 0, 0
+    total_loss, correct, seen = 0.0, 0.0, 0
     with torch.set_grad_enabled(training):
         for images, targets in loader:
             images = images.to(device, non_blocking=True)
             targets = targets.to(device, non_blocking=True)
+            targets_b, lam = targets, 1.0
+            if training:
+                images, targets, targets_b, lam = mix_batch(images, targets, mix)
             with torch.autocast(device.type, dtype=torch.float16, enabled=use_amp):
                 logits = model(images)
-                loss = criterion(logits, targets)
+                loss = lam * criterion(logits, targets) + (1 - lam) * criterion(logits, targets_b)
             if training:
                 optimizer.zero_grad(set_to_none=True)
                 if scaler is not None and use_amp:
@@ -201,7 +277,11 @@ def run_epoch(
                     loss.backward()
                     optimizer.step()
             total_loss += loss.item() * targets.size(0)
-            correct += (logits.argmax(1) == targets).sum().item()
+            predictions = logits.argmax(1)
+            correct += (
+                lam * (predictions == targets).sum().item()
+                + (1 - lam) * (predictions == targets_b).sum().item()
+            )
             seen += targets.size(0)
     return EpochMetrics(loss=total_loss / seen, accuracy=correct / seen)
 

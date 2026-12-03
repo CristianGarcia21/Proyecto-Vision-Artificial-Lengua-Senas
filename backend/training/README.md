@@ -53,11 +53,30 @@ python -m training.train_classifier --init-from runs/mnv3l_etapa1/best.pt \
 Las BatchNorm de los bloques que siguen congelados se mantienen en modo evaluación, para que
 no cambien sus estadísticas.
 
+Regularización (opcional): `--augment strong` (recortes, perspectiva, color, borrado aleatorio),
+`--mix mixup|cutmix|both` y `--dropout`. El modelo elegido usa solo la aumentación fuerte:
+
+```bash
+python -m training.train_classifier --init-from runs/mnv3l_etapa1/best.pt \
+    --trainable-blocks 8 --lr 1e-3 --backbone-lr 1e-4 --epochs 40 --patience 8 \
+    --augment strong --run-name mnv3l_r1_strong
+```
+
+| Experimento | Val acc |
+|---|---:|
+| Etapa 1 (congelado) | 56,4 % |
+| Últimos 4 bloques | 87,0 % |
+| Últimos 8 bloques | 88,4 % |
+| Toda la red | 88,6 % |
+| **8 bloques + aumentación fuerte (elegido)** | **90,2 %** |
+| 8 bloques + aumentación fuerte + Mixup/CutMix | 90,1 % |
+| Lo anterior + dropout 0,4 y weight decay 5e-4 | 89,4 % |
+
 Exportar el checkpoint elegido como el modelo de la API (`models/letter_classifier.pt` y
 `models/labels.json`):
 
 ```bash
-python -m training.export_classifier runs/mnv3l_ft4/best.pt
+python -m training.export_classifier runs/mnv3l_r1_strong/best.pt
 ```
 
 Cada entrenamiento guarda en `runs/<run-name>/` el mejor checkpoint (`best.pt`, con pesos y metadatos:
