@@ -64,6 +64,8 @@ button {
   cursor: pointer;
   border: 0;
   background: none;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
   transition:
     transform 140ms var(--ease-out),
     background-color 160ms ease,
@@ -242,7 +244,6 @@ button:disabled {
   max-width: 1360px;
   margin: 0 auto;
   padding: 24px 40px 32px;
-  animation: fundido 200ms ease;
 }
 
 .live__phrase-column {
@@ -252,6 +253,15 @@ button:disabled {
   flex-direction: column;
   gap: 40px;
   padding-top: 12px;
+  animation: fundido 200ms ease;
+}
+
+.live--camera .live__phrase-column {
+  flex: none;
+  gap: 14px;
+  padding-top: 0;
+  position: relative;
+  z-index: 1;
 }
 
 @keyframes fundido {
@@ -295,14 +305,13 @@ button:disabled {
 .live--camera .live__main {
   max-width: none;
   margin: 0;
-  padding: 0 32px 28px;
+  padding: 0 max(32px, env(safe-area-inset-right)) max(28px, env(safe-area-inset-bottom))
+    max(32px, env(safe-area-inset-left));
   flex-direction: column;
   flex-wrap: nowrap;
   justify-content: flex-end;
   align-items: stretch;
   gap: 14px;
-  position: relative;
-  z-index: 1;
 }
 
 /* ---------- Cámara ---------- */
@@ -503,6 +512,14 @@ button:disabled {
   line-height: 1.02;
   letter-spacing: -0.035em;
   overflow-wrap: anywhere;
+  /* El interlineado ajustado recorta los descendentes (q, j) si no se deja aire abajo. */
+  padding-bottom: 0.12em;
+  /* Se desplaza con rueda o dedo y baja sola al final; la barra sobraría por redondeos de 1 px. */
+  scrollbar-width: none;
+}
+
+.phrase::-webkit-scrollbar {
+  display: none;
 }
 
 .phrase--camera {
@@ -513,8 +530,10 @@ button:disabled {
 }
 
 .phrase__placeholder {
-  color: var(--muted);
+  color: #9a9aa0;
+  font-size: 0.6em;
   font-weight: 500;
+  letter-spacing: -0.02em;
 }
 
 .phrase--camera .phrase__placeholder {
@@ -754,6 +773,7 @@ button:disabled {
   width: 380px;
   max-width: 100%;
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 24px;
   display: flex;
   flex-direction: column;
@@ -962,13 +982,36 @@ button:disabled {
   }
 }
 
+/* En el celular la barra queda en dos filas: acciones arriba, letras abajo. */
+@media (max-width: 600px) {
+  .action-bar {
+    gap: 6px;
+    padding: 6px;
+  }
+  .action-bar__label,
+  .action-bar__sep {
+    display: none;
+  }
+  .action-bar .pill--primary {
+    flex: 1 1 auto;
+    padding: 0 18px;
+  }
+  .action-bar .pill--letter,
+  .action-bar .pill--icon {
+    width: 44px;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0;
+  }
+}
+
 /* ---------- Movimiento reducido (§7) ---------- */
 
 @media (prefers-reduced-motion: reduce) {
   button:active:not(:disabled) {
     transform: none;
   }
-  .live__main,
+  .live__phrase-column,
   .just-committed,
   .speak-bars span {
     animation: none;

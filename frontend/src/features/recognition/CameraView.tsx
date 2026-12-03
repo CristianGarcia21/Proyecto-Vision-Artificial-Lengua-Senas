@@ -16,8 +16,8 @@ interface Props {
 }
 
 function statusOf(webcam: Props['webcam'], socketStatus: SocketStatus, analysis: FrameAnalysis | null) {
-  if (webcam.status === 'starting' || webcam.status === 'idle') return { text: 'Iniciando cámara', dot: '' }
-  if (socketStatus !== 'open') return { text: 'Sin conexión', dot: 'status-dot--off' }
+  if (webcam.status === 'starting' || webcam.status === 'idle') return { text: 'Iniciando cámara…', dot: '' }
+  if (socketStatus !== 'open') return { text: 'Sin conexión · reintentando…', dot: 'status-dot--off' }
   if (!analysis?.hands.length) return { text: 'Sin mano', dot: '' }
   return { text: 'Mano detectada', dot: 'status-dot--on' }
 }

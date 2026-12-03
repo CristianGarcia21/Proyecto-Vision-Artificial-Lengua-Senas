@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { FrameAnalysis } from '../../api/types'
 import { CloseIcon } from './icons'
 import { toSentenceCase } from './phrase'
@@ -33,8 +33,11 @@ export function DetailsSheet({
   const [copied, setCopied] = useState(false)
   const prediction = analysis?.hands[0]?.prediction ?? null
 
+  const closeRef = useRef<HTMLButtonElement>(null)
+
   useEffect(() => {
     if (!open) return
+    closeRef.current?.focus()
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose()
     }
@@ -61,7 +64,13 @@ export function DetailsSheet({
     <aside className="sheet" data-open={open} aria-label="Detalles" inert={!open}>
       <div className="sheet__header">
         <h2 className="sheet__title">Detalles</h2>
-        <button type="button" className="pill pill--icon" aria-label="Cerrar detalles" onClick={onClose}>
+        <button
+          ref={closeRef}
+          type="button"
+          className="pill pill--icon"
+          aria-label="Cerrar detalles"
+          onClick={onClose}
+        >
           <CloseIcon />
         </button>
       </div>
