@@ -15,6 +15,25 @@ pip install torch torchvision --index-url https://download.pytorch.org/whl/cu128
 pip install -e ".[ml]"
 ```
 
+## Preparar LSC70 (issue #18)
+
+1. Descargar LSC70 de [Mendeley Data](https://data.mendeley.com/datasets/9ssyn8tff5/2) y
+   descomprimirlo en `backend/data/lsc70/` (deben quedar `LSC70AN/`, `LSC70ANH/` y `LSC70W/`).
+2. Desde `backend/`:
+
+   ```bash
+   python -m training.prepare_lsc70            # 21 letras estáticas, semilla 42
+   ```
+
+Resultado en `backend/data/lsc70_split/` (formato `ImageFolder`): 50 personas para train,
+10 para val y 10 para test (6.300 / 1.260 / 1.260 imágenes, 60 por letra en val y test).
+`split_manifest.json` registra qué personas quedaron en cada partición.
+
+**Letras estáticas usadas (21):** A B C D E F I K L M N O P Q R T U V W X Y.
+Se excluyen G, H, J, Ñ, S y Z porque tienen movimiento: su diferencia media entre frames
+consecutivos (15 a 36) está muy por encima del resto (6 a 11), y en la inspección visual la
+mano cambia de forma o se desplaza. Ver `training/lsc70.py`.
+
 ## Estructura (cada script lo crea su issue)
 
 | Script | Qué hace | Issue |
