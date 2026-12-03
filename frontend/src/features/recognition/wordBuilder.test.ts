@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { initialWordState, nextWordState, type LetterReading } from './wordBuilder'
+import {
+  editText,
+  initialWordState,
+  letterProgress,
+  nextWordState,
+  type LetterReading,
+} from './wordBuilder'
 
 const options = { stableFrames: 3, minConfidence: 0.6 }
 
@@ -34,5 +40,25 @@ describe('nextWordState', () => {
 
   it('forma palabras', () => {
     expect(feed([a, a, a, b, b, b]).text).toBe('AB')
+  })
+})
+
+describe('letterProgress', () => {
+  it('progreso crece con los frames estables', () => {
+    expect(letterProgress(feed([a]), options)).toEqual({ letter: 'A', progress: 1 / 3 })
+    expect(letterProgress(feed([a, a]), options)?.progress).toBeCloseTo(2 / 3)
+  })
+
+  it('sin progreso cuando la letra ya se confirmó o no hay mano', () => {
+    expect(letterProgress(feed([a, a, a]), options)).toBeNull()
+    expect(letterProgress(feed([a, null]), options)).toBeNull()
+  })
+})
+
+describe('editText', () => {
+  it('editText no vuelve a escribir la letra sostenida', () => {
+    const borrado = editText(feed([a, a, a]), (t) => t.slice(0, -1))
+    expect(borrado.text).toBe('')
+    expect(nextWordState(borrado, a, options).text).toBe('')
   })
 })
