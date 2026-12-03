@@ -31,6 +31,8 @@ from torchvision.datasets import ImageFolder
 
 from training.classifier import (
     ARCHITECTURES,
+    AUGMENTATIONS,
+    MIXES,
     CheckpointMeta,
     EarlyStopping,
     build_model,
@@ -41,6 +43,7 @@ from training.classifier import (
     parameter_groups,
     run_epoch,
     save_checkpoint,
+    set_dropout,
     write_json,
 )
 
@@ -61,6 +64,9 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument("--lr", type=float, default=1e-3, help="Tasa del clasificador")
     p.add_argument("--backbone-lr", type=float, default=None, help="Por defecto: lr / 10")
     p.add_argument("--weight-decay", type=float, default=1e-4)
+    p.add_argument("--augment", choices=AUGMENTATIONS, default="base")
+    p.add_argument("--mix", choices=MIXES, default="none", help="Mixup / CutMix por batch")
+    p.add_argument("--dropout", type=float, default=None, help="Probabilidad de dropout")
     p.add_argument("--patience", type=int, default=5)
     p.add_argument("--image-size", type=int, default=224)
     p.add_argument("--workers", type=int, default=4)
@@ -80,7 +86,7 @@ def stage_name(trainable_blocks: int) -> str:
 
 
 def make_loader(root: Path, train: bool, args: argparse.Namespace) -> DataLoader:
-    dataset = ImageFolder(root, transform=build_transforms(train, args.image_size))
+    dataset = ImageFolder(root, transform=build_transforms(train, args.image_size, args.augment))
     return DataLoader(
         dataset,
         batch_size=args.batch_size,
@@ -101,6 +107,8 @@ def build(args: argparse.Namespace, labels: list[str], device: torch.device) -> 
     else:
         model = build_model(args.arch, len(labels), pretrained=not args.no_pretrained)
     configure_trainable(model, args.arch, args.trainable_blocks)
+    if args.dropout is not None:
+        set_dropout(model, args.dropout)
     return model.to(device)
 
 
@@ -140,7 +148,7 @@ def main(argv: list[str] | None = None) -> dict:
     start = time.time()
     for epoch in range(1, args.epochs + 1):
         t0 = time.time()
-        train_m = run_epoch(model, train_loader, device, optimizer, scaler)
+        train_m = run_epoch(model, train_loader, device, optimizer, scaler, mix=args.mix)
         val_m = run_epoch(model, val_loader, device)
         scheduler.step()
 

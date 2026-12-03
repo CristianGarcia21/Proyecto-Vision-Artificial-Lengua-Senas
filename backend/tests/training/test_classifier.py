@@ -16,8 +16,10 @@ from training.classifier import (  # noqa: E402
     count_parameters,
     freeze_inactive_batchnorm,
     load_checkpoint,
+    mix_batch,
     parameter_groups,
     save_checkpoint,
+    set_dropout,
 )
 from training.export_classifier import export  # noqa: E402
 from training.train_classifier import main  # noqa: E402
@@ -96,6 +98,36 @@ def test_transforms_output_shape():
         assert build_transforms(train, 96)(img).shape == (3, 96, 96)
 
 
+def test_strong_transforms_output_shape_and_rejects_unknown():
+    img = Image.fromarray(np.zeros((120, 120, 3), dtype=np.uint8))
+    assert build_transforms(True, 96, "strong")(img).shape == (3, 96, 96)
+    with pytest.raises(ValueError):
+        build_transforms(True, 96, "extremo")
+
+
+@pytest.mark.parametrize("mode", ["mixup", "cutmix", "both"])
+def test_mix_batch_keeps_shapes_and_valid_lambda(mode):
+    images = torch.rand(8, 3, 32, 32)
+    targets = torch.arange(8)
+    mixed, ya, yb, lam = mix_batch(images, targets, mode, torch.Generator().manual_seed(0))
+    assert mixed.shape == images.shape
+    assert torch.equal(ya, targets)
+    assert sorted(yb.tolist()) == list(range(8))  # permutación de las etiquetas
+    assert 0.0 <= lam <= 1.0
+
+
+def test_mix_batch_none_is_identity():
+    images, targets = torch.rand(4, 3, 8, 8), torch.arange(4)
+    mixed, ya, yb, lam = mix_batch(images, targets, "none")
+    assert mixed is images and lam == 1.0 and torch.equal(ya, yb)
+
+
+def test_set_dropout():
+    model = build_model(ARCH, 5, pretrained=False)
+    set_dropout(model, 0.5)
+    assert all(m.p == 0.5 for m in model.modules() if isinstance(m, nn.Dropout))
+
+
 def test_early_stopping():
     stopper = EarlyStopping(patience=2)
     assert stopper.step(0.5) is True
@@ -152,6 +184,7 @@ def test_training_cli_end_to_end(tmp_path):
             "--batch-size", "4", "--image-size", "32", "--workers", "0",
             "--runs-dir", str(tmp_path / "runs"), "--run-name", "t2",
             "--init-from", str(run / "best.pt"), "--trainable-blocks", "2",
+            "--augment", "strong", "--mix", "both", "--dropout", "0.4",
         ]
     )  # fmt: skip
     assert stage2["stage"] == "etapa2-finetuning-2-bloques"
