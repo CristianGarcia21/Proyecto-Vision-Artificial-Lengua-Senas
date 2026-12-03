@@ -28,6 +28,8 @@ class Architecture:
     factory: Callable[..., nn.Module]
     weights: object
     head: Callable[[nn.Module], tuple[nn.Module, str]]  # (módulo padre, atributo de la capa)
+    blocks: Callable[[nn.Module], nn.Sequential]  # bloques del backbone, de entrada a salida
+    classifier: Callable[[nn.Module], nn.Module]  # toda la parte clasificadora
 
 
 def _mobilenet_head(model: nn.Module) -> tuple[nn.Module, str]:
@@ -36,12 +38,28 @@ def _mobilenet_head(model: nn.Module) -> tuple[nn.Module, str]:
 
 ARCHITECTURES: dict[str, Architecture] = {
     "mobilenet_v3_large": Architecture(
-        models.mobilenet_v3_large, models.MobileNet_V3_Large_Weights.DEFAULT, _mobilenet_head
+        models.mobilenet_v3_large,
+        models.MobileNet_V3_Large_Weights.DEFAULT,
+        _mobilenet_head,
+        blocks=lambda m: m.features,
+        classifier=lambda m: m.classifier,
     ),
     "mobilenet_v3_small": Architecture(
-        models.mobilenet_v3_small, models.MobileNet_V3_Small_Weights.DEFAULT, _mobilenet_head
+        models.mobilenet_v3_small,
+        models.MobileNet_V3_Small_Weights.DEFAULT,
+        _mobilenet_head,
+        blocks=lambda m: m.features,
+        classifier=lambda m: m.classifier,
     ),
 }
+
+
+def get_architecture(arch: str) -> Architecture:
+    try:
+        return ARCHITECTURES[arch]
+    except KeyError:
+        options = sorted(ARCHITECTURES)
+        raise ValueError(f"Arquitectura desconocida: {arch}. Opciones: {options}") from None
 
 
 def build_model(
@@ -51,11 +69,7 @@ def build_model(
 
     Con `freeze_backbone=True` solo se entrena la capa final (etapa 1 del transfer learning).
     """
-    try:
-        spec = ARCHITECTURES[arch]
-    except KeyError:
-        options = sorted(ARCHITECTURES)
-        raise ValueError(f"Arquitectura desconocida: {arch}. Opciones: {options}") from None
+    spec = get_architecture(arch)
     model = spec.factory(weights=spec.weights if pretrained else None)
 
     if freeze_backbone:
@@ -66,6 +80,58 @@ def build_model(
     old: nn.Linear = getattr(parent, attr)
     setattr(parent, attr, nn.Linear(old.in_features, num_classes))  # nueva: entrenable
     return model
+
+
+def configure_trainable(model: nn.Module, arch: str, trainable_blocks: int) -> None:
+    """Define qué partes se entrenan.
+
+    - `0`: solo la capa final (etapa 1).
+    - `n > 0`: la parte clasificadora completa y los últimos `n` bloques del backbone (etapa 2).
+    - `n < 0`: toda la red.
+    """
+    spec = get_architecture(arch)
+    for param in model.parameters():
+        param.requires_grad = trainable_blocks < 0
+    if trainable_blocks < 0:
+        return
+
+    parent, attr = spec.head(model)
+    trainable: list[nn.Module] = [getattr(parent, attr)]
+    if trainable_blocks > 0:
+        blocks = spec.blocks(model)
+        if trainable_blocks > len(blocks):
+            raise ValueError(f"{arch} solo tiene {len(blocks)} bloques")
+        trainable += [spec.classifier(model), *list(blocks)[-trainable_blocks:]]
+    for module in trainable:
+        for param in module.parameters():
+            param.requires_grad = True
+
+
+def parameter_groups(model: nn.Module, arch: str, head_lr: float, backbone_lr: float) -> list[dict]:
+    """Grupos para el optimizador: tasa alta para el clasificador y baja para el backbone.
+
+    Así el backbone se ajusta con suavidad y no "olvida" lo aprendido en ImageNet.
+    """
+    head_ids = {id(p) for p in get_architecture(arch).classifier(model).parameters()}
+    head = [p for p in model.parameters() if p.requires_grad and id(p) in head_ids]
+    backbone = [p for p in model.parameters() if p.requires_grad and id(p) not in head_ids]
+    groups = [{"params": head, "lr": head_lr}]
+    if backbone:
+        groups.append({"params": backbone, "lr": backbone_lr})
+    return groups
+
+
+def freeze_inactive_batchnorm(model: nn.Module) -> None:
+    """Pone en modo evaluación las BatchNorm cuyos parámetros están congelados.
+
+    Sin esto, `model.train()` seguiría actualizando sus estadísticas (media y varianza) con
+    los datos nuevos aunque sus pesos no se entrenen.
+    """
+    for module in model.modules():
+        if isinstance(module, nn.modules.batchnorm._BatchNorm):
+            params = list(module.parameters())
+            if params and not any(p.requires_grad for p in params):
+                module.eval()
 
 
 def count_parameters(model: nn.Module) -> tuple[int, int]:
@@ -112,6 +178,8 @@ def run_epoch(
     """Una pasada por el loader. Entrena si se da `optimizer`; si no, solo evalúa."""
     training = optimizer is not None
     model.train(training)
+    if training:
+        freeze_inactive_batchnorm(model)
     use_amp = device.type == "cuda"
     criterion = nn.CrossEntropyLoss(label_smoothing=0.1 if training else 0.0)
 

@@ -1,16 +1,21 @@
 """Entrena el clasificador de letras con transfer learning.
 
-Etapa 1 (#20): backbone congelado, solo se entrena la capa final.
+- Etapa 1 (#20): backbone congelado, solo se entrena la capa final.
+- Etapa 2 (#21): fine-tuning, partiendo del checkpoint de la etapa 1, se entrenan además los
+  últimos bloques del backbone con una tasa de aprendizaje más baja.
 
-Uso (desde `backend/`, despuÃ©s de `python -m training.prepare_lsc70`):
+Uso (desde `backend/`, después de `python -m training.prepare_lsc70`):
 
+    # etapa 1
     python -m training.train_classifier --run-name mnv3l_etapa1
-    python -m training.train_classifier --arch mobilenet_v3_small --epochs 20 --batch-size 128
+    # etapa 2: últimos 4 bloques (usar -1 para entrenar toda la red)
+    python -m training.train_classifier --init-from runs/mnv3l_etapa1/best.pt \\
+        --trainable-blocks 4 --lr 1e-3 --backbone-lr 1e-4 --run-name mnv3l_ft4
 
 Salida en `runs/<run-name>/`:
-    best.pt          mejor checkpoint segÃºn accuracy de validaciÃ³n (pesos + metadatos)
-    history.csv      pÃ©rdida y accuracy por Ã©poca
-    metrics.json     configuraciÃ³n y mejores mÃ©tricas
+    best.pt          mejor checkpoint según accuracy de validación (pesos + metadatos)
+    history.csv      pérdida y accuracy por época
+    metrics.json     configuración y mejores métricas
 """
 
 from __future__ import annotations
@@ -30,7 +35,10 @@ from training.classifier import (
     EarlyStopping,
     build_model,
     build_transforms,
+    configure_trainable,
     count_parameters,
+    load_checkpoint,
+    parameter_groups,
     run_epoch,
     save_checkpoint,
     write_json,
@@ -41,9 +49,17 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p = argparse.ArgumentParser(description="Entrena el clasificador de letras (transfer learning)")
     p.add_argument("--data", type=Path, default=Path("data/lsc70_split"))
     p.add_argument("--arch", choices=sorted(ARCHITECTURES), default="mobilenet_v3_large")
+    p.add_argument("--init-from", type=Path, default=None, help="Checkpoint de partida (etapa 2)")
+    p.add_argument(
+        "--trainable-blocks",
+        type=int,
+        default=0,
+        help="0 = solo la capa final; n = últimos n bloques + clasificador; -1 = toda la red",
+    )
     p.add_argument("--epochs", type=int, default=30)
     p.add_argument("--batch-size", type=int, default=64)
-    p.add_argument("--lr", type=float, default=1e-3)
+    p.add_argument("--lr", type=float, default=1e-3, help="Tasa del clasificador")
+    p.add_argument("--backbone-lr", type=float, default=None, help="Por defecto: lr / 10")
     p.add_argument("--weight-decay", type=float, default=1e-4)
     p.add_argument("--patience", type=int, default=5)
     p.add_argument("--image-size", type=int, default=224)
@@ -53,6 +69,14 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument("--run-name", default=None)
     p.add_argument("--no-pretrained", action="store_true", help="Solo para pruebas")
     return p.parse_args(argv)
+
+
+def stage_name(trainable_blocks: int) -> str:
+    if trainable_blocks == 0:
+        return "etapa1-backbone-congelado"
+    if trainable_blocks < 0:
+        return "etapa2-finetuning-completo"
+    return f"etapa2-finetuning-{trainable_blocks}-bloques"
 
 
 def make_loader(root: Path, train: bool, args: argparse.Namespace) -> DataLoader:
@@ -67,12 +91,26 @@ def make_loader(root: Path, train: bool, args: argparse.Namespace) -> DataLoader
     )
 
 
+def build(args: argparse.Namespace, labels: list[str], device: torch.device) -> torch.nn.Module:
+    if args.init_from:
+        model, meta = load_checkpoint(args.init_from, device)
+        if meta.arch != args.arch:
+            raise ValueError(f"El checkpoint es {meta.arch}, no {args.arch}")
+        if meta.labels != labels:
+            raise ValueError("Las letras del checkpoint no coinciden con las del dataset")
+    else:
+        model = build_model(args.arch, len(labels), pretrained=not args.no_pretrained)
+    configure_trainable(model, args.arch, args.trainable_blocks)
+    return model.to(device)
+
+
 def main(argv: list[str] | None = None) -> dict:
     args = parse_args(argv)
     torch.manual_seed(args.seed)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    stage = stage_name(args.trainable_blocks)
     run_dir = args.runs_dir / (
-        args.run_name or f"{args.arch}_etapa1_{time.strftime('%Y%m%d-%H%M%S')}"
+        args.run_name or f"{args.arch}_{stage}_{time.strftime('%Y%m%d-%H%M%S')}"
     )
     run_dir.mkdir(parents=True, exist_ok=True)
 
@@ -82,16 +120,16 @@ def main(argv: list[str] | None = None) -> dict:
     if val_loader.dataset.classes != labels:
         raise ValueError("train y val tienen clases distintas")
 
-    model = build_model(args.arch, len(labels), pretrained=not args.no_pretrained).to(device)
+    model = build(args, labels, device)
     trainable, total = count_parameters(model)
-    print(f"Dispositivo: {device} | {args.arch} | clases: {len(labels)}")
-    print(f"ParÃ¡metros entrenables: {trainable:,} de {total:,} ({100 * trainable / total:.1f} %)")
-    print(f"ImÃ¡genes: train {len(train_loader.dataset)} | val {len(val_loader.dataset)}")
+    backbone_lr = args.backbone_lr if args.backbone_lr is not None else args.lr / 10
+    print(f"Dispositivo: {device} | {args.arch} | {stage} | clases: {len(labels)}")
+    print(f"Parámetros entrenables: {trainable:,} de {total:,} ({100 * trainable / total:.1f} %)")
+    print(f"Imágenes: train {len(train_loader.dataset)} | val {len(val_loader.dataset)}")
+    print(f"lr clasificador {args.lr} | lr backbone {backbone_lr}", flush=True)
 
     optimizer = torch.optim.AdamW(
-        (p for p in model.parameters() if p.requires_grad),
-        lr=args.lr,
-        weight_decay=args.weight_decay,
+        parameter_groups(model, args.arch, args.lr, backbone_lr), weight_decay=args.weight_decay
     )
     scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=args.epochs)
     scaler = torch.amp.GradScaler(enabled=device.type == "cuda")
@@ -125,18 +163,18 @@ def main(argv: list[str] | None = None) -> dict:
                     arch=args.arch,
                     labels=labels,
                     image_size=args.image_size,
-                    stage="etapa1-backbone-congelado",
+                    stage=stage,
                     metrics={"val_acc": val_m.accuracy, "val_loss": val_m.loss, "epoch": epoch},
                 ),
             )
         print(
-            f"Ã‰poca {epoch:3d} | train loss {train_m.loss:.3f} acc {train_m.accuracy:.3f} | "
+            f"Época {epoch:3d} | train loss {train_m.loss:.3f} acc {train_m.accuracy:.3f} | "
             f"val loss {val_m.loss:.3f} acc {val_m.accuracy:.3f} | {row['seconds']}s"
             + ("  * mejor" if improved else ""),
             flush=True,
         )
         if stopper.should_stop:
-            print(f"Early stopping: {args.patience} Ã©pocas sin mejorar")
+            print(f"Early stopping: {args.patience} épocas sin mejorar")
             break
 
     with (run_dir / "history.csv").open("w", newline="", encoding="utf-8") as f:
@@ -146,7 +184,7 @@ def main(argv: list[str] | None = None) -> dict:
 
     summary = {
         "arch": args.arch,
-        "stage": "etapa1-backbone-congelado",
+        "stage": stage,
         "device": str(device),
         "labels": labels,
         "trainable_params": trainable,
@@ -158,7 +196,7 @@ def main(argv: list[str] | None = None) -> dict:
         "config": {k: str(v) for k, v in vars(args).items()},
     }
     write_json(run_dir / "metrics.json", summary)
-    print(f"\nMejor val acc: {stopper.best:.4f} (Ã©poca {best_epoch}) | resultados en {run_dir}")
+    print(f"\nMejor val acc: {stopper.best:.4f} (época {best_epoch}) | resultados en {run_dir}")
     return summary
 
 

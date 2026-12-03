@@ -42,7 +42,25 @@ Etapa 1, backbone congelado (solo se entrena la capa final):
 python -m training.train_classifier --run-name mnv3l_etapa1
 ```
 
-Guarda en `runs/<run-name>/` el mejor checkpoint (`best.pt`, con pesos y metadatos:
+Etapa 2, *fine-tuning* a partir de la etapa 1. Se entrenan además los últimos bloques del
+backbone, con una tasa de aprendizaje más baja (`-1` = toda la red):
+
+```bash
+python -m training.train_classifier --init-from runs/mnv3l_etapa1/best.pt \
+    --trainable-blocks 4 --lr 1e-3 --backbone-lr 1e-4 --run-name mnv3l_ft4
+```
+
+Las BatchNorm de los bloques que siguen congelados se mantienen en modo evaluación, para que
+no cambien sus estadísticas.
+
+Exportar el checkpoint elegido como el modelo de la API (`models/letter_classifier.pt` y
+`models/labels.json`):
+
+```bash
+python -m training.export_classifier runs/mnv3l_ft4/best.pt
+```
+
+Cada entrenamiento guarda en `runs/<run-name>/` el mejor checkpoint (`best.pt`, con pesos y metadatos:
 arquitectura, letras y tamaño de imagen), `history.csv` y `metrics.json`.
 La lógica reutilizable (modelo, transformaciones, early stopping, checkpoints) está en
 `training/classifier.py`.
