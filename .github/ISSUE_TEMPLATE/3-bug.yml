@@ -1,0 +1,31 @@
+name: Error
+description: Algo no funciona como debería
+title: "[BUG] "
+labels: ["tipo:bug"]
+body:
+  - type: textarea
+    id: descripcion
+    attributes:
+      label: ¿Qué pasa?
+    validations:
+      required: true
+  - type: textarea
+    id: pasos
+    attributes:
+      label: Pasos para reproducirlo
+      value: |
+        1.
+        2.
+    validations:
+      required: true
+  - type: textarea
+    id: esperado
+    attributes:
+      label: ¿Qué se esperaba?
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs o capturas
+      render: shell

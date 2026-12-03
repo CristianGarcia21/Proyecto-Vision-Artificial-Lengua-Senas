@@ -1,0 +1,31 @@
+# Entorno
+.env
+.venv/
+venv/
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+
+# Datos y modelos: nunca al repositorio (se comparten por GitHub Releases)
+backend/data/
+backend/runs/
+backend/models/*
+!backend/models/.gitkeep
+*.pt
+*.pth
+*.onnx
+*.engine
+
+# Node
+node_modules/
+dist/
+
+# Editores y sistema
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

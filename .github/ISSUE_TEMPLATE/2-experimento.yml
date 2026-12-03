@@ -1,0 +1,46 @@
+name: Experimento ML
+description: Entrenamiento o evaluación de un modelo. Su registro alimenta el informe.
+title: "[EXP] "
+labels: ["tipo:experimento", "area:ml"]
+body:
+  - type: dropdown
+    id: frente
+    attributes:
+      label: Frente
+      options:
+        - A · Visión de la mano
+        - B · Clasificación y app
+        - Compartido
+    validations:
+      required: true
+  - type: textarea
+    id: hipotesis
+    attributes:
+      label: Hipótesis / pregunta
+      placeholder: "Ej.: MobileNetV3 con fine-tuning de las últimas capas supera el 85 % de accuracy en personas no vistas"
+    validations:
+      required: true
+  - type: textarea
+    id: datos
+    attributes:
+      label: Datos
+      description: Dataset, división train/val/test (¿por persona?), aumentos de datos
+    validations:
+      required: true
+  - type: textarea
+    id: configuracion
+    attributes:
+      label: Modelo y configuración
+      description: Arquitectura, pesos iniciales, épocas, tamaño de imagen, batch, lr, hardware
+      render: yaml
+  - type: textarea
+    id: metricas
+    attributes:
+      label: Métricas a reportar
+      value: |
+        - [ ]
+  - type: textarea
+    id: resultados
+    attributes:
+      label: Resultados
+      description: Se completa al terminar. Tablas, curvas, matriz de confusión, conclusiones.

@@ -1,0 +1,60 @@
+name: Tarea
+description: Una unidad de trabajo del plan (funcionalidad, adaptador, vista, integración)
+title: "[A|B] "
+labels: ["tipo:tarea"]
+body:
+  - type: dropdown
+    id: frente
+    attributes:
+      label: Frente
+      description: ¿A qué frente pertenece? Ver CONTRIBUTING.md
+      options:
+        - A · Visión de la mano
+        - B · Clasificación y app
+        - Compartido
+    validations:
+      required: true
+  - type: dropdown
+    id: temas
+    attributes:
+      label: Temas de la materia que cubre
+      multiple: true
+      options:
+        - YOLO
+        - CNN y transfer learning
+        - Máscara HSV
+        - K-means / grises
+        - Segmentación semántica
+        - Segmentación por instancias
+        - Segmentación panóptica
+        - OpenCV
+        - Inferencia asíncrona
+        - Ninguno (infraestructura / documentación)
+  - type: textarea
+    id: objetivo
+    attributes:
+      label: Objetivo
+      description: ¿Qué se quiere lograr y por qué?
+    validations:
+      required: true
+  - type: textarea
+    id: criterios
+    attributes:
+      label: Criterios de aceptación
+      description: Lista verificable. El issue está terminado cuando todos se cumplen.
+      value: |
+        - [ ]
+        - [ ] Tests agregados o actualizados
+        - [ ] CI en verde
+    validations:
+      required: true
+  - type: textarea
+    id: notas
+    attributes:
+      label: Notas técnicas / archivos
+      description: Puertos a implementar, carpetas, enlaces a datasets, etc.
+  - type: textarea
+    id: dependencias
+    attributes:
+      label: Dependencias
+      description: Si depende de otro issue, ¿cómo se avanza mientras tanto? (p. ej. usar el adaptador fake)

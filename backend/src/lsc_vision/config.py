@@ -1,0 +1,28 @@
+"""Configuración por variables de entorno (prefijo LSC_)."""
+
+from __future__ import annotations
+
+from functools import lru_cache
+from pathlib import Path
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_prefix="LSC_", env_file=".env", extra="ignore")
+
+    # Qué adaptador usar para cada puerto. Ver `lsc_vision.container` para las opciones.
+    detector: str = "fake"
+    classifier: str = "fake"
+    hand_segmenters: list[str] = ["hsv"]
+    scene_segmenter: str = "fake"
+
+    models_dir: Path = Path("models")
+    min_confidence: float = 0.25
+    inference_workers: int = 1
+    cors_origins: list[str] = ["http://localhost:5173", "http://localhost:8080"]
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

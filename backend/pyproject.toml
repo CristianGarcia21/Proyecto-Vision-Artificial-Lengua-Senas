@@ -1,0 +1,51 @@
+[project]
+name = "lsc-vision"
+version = "0.1.0"
+description = "Reconocedor del alfabeto dactilológico de la Lengua de Señas Colombiana (LSC)"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.30",
+    "pydantic>=2.7",
+    "pydantic-settings>=2.3",
+    "python-multipart>=0.0.9",
+    "numpy>=1.26",
+    "opencv-python-headless>=4.10",
+    "scikit-learn>=1.5",
+]
+
+[project.optional-dependencies]
+# Modelos de deep learning: solo se instalan cuando se usan los adaptadores reales.
+ml = [
+    "torch>=2.3",
+    "torchvision>=0.18",
+    "ultralytics>=8.3",
+    "transformers>=4.44",
+]
+dev = [
+    "pytest>=8.0",
+    "pytest-asyncio>=0.23",
+    "httpx>=0.27",
+    "ruff>=0.6",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/lsc_vision"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "N", "SIM"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"

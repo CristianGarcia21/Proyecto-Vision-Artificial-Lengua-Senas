@@ -1,0 +1,54 @@
+import asyncio
+from concurrent.futures import ThreadPoolExecutor
+
+import pytest
+
+from lsc_vision.config import Settings
+from lsc_vision.container import build_container
+from lsc_vision.domain.models import BoundingBox
+from lsc_vision.domain.ports import HandDetector, HandSegmenter, LetterClassifier, SceneSegmenter
+from lsc_vision.infrastructure.async_inference import AsyncInferenceRunner, LatestOnlyQueue
+from lsc_vision.infrastructure.fakes import (
+    FakeHandDetector,
+    FakeLetterClassifier,
+    FakeSceneSegmenter,
+)
+from lsc_vision.infrastructure.segmentation.hsv import HsvSkinSegmenter
+
+
+def test_fakes_satisfy_ports():
+    assert isinstance(FakeHandDetector(), HandDetector)
+    assert isinstance(FakeLetterClassifier(), LetterClassifier)
+    assert isinstance(HsvSkinSegmenter(), HandSegmenter)
+    assert isinstance(FakeSceneSegmenter(), SceneSegmenter)
+
+
+def test_hsv_finds_skin_patch(image):
+    mask = HsvSkinSegmenter().segment(image)
+    assert mask.data[60, 80]  # centro del parche
+    assert not mask.data[5, 5]  # fondo negro
+
+
+def test_hsv_respects_box(image):
+    mask = HsvSkinSegmenter().segment(image, BoundingBox(0, 0, 70, 120))
+    assert not mask.data[:, 70:].any()
+
+
+async def test_latest_only_queue_drops_old_items():
+    queue: LatestOnlyQueue[int] = LatestOnlyQueue()
+    for i in range(3):
+        queue.put_latest(i)
+    assert await queue.get() == 2
+    assert queue.dropped == 2
+
+
+async def test_runner_executes_off_event_loop():
+    with ThreadPoolExecutor(max_workers=1) as executor:
+        result = await AsyncInferenceRunner(executor).run(sum, [1, 2, 3])
+    assert result == 6
+    assert asyncio.get_running_loop().is_running()
+
+
+def test_container_rejects_unknown_adapter():
+    with pytest.raises(ValueError, match="Opciones"):
+        build_container(Settings(_env_file=None, detector="no-existe"))
