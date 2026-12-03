@@ -19,6 +19,7 @@ from lsc_vision.application.compare_segmenters import CompareSegmenters
 from lsc_vision.application.segment_scene import SegmentScene
 from lsc_vision.config import Settings
 from lsc_vision.domain.ports import HandDetector, HandSegmenter, LetterClassifier, SceneSegmenter
+from lsc_vision.infrastructure.detection.center import CenterBoxDetector
 from lsc_vision.infrastructure.fakes import (
     FakeHandDetector,
     FakeLetterClassifier,
@@ -29,14 +30,24 @@ from lsc_vision.infrastructure.segmentation.hsv import HsvSkinSegmenter
 T = TypeVar("T")
 Factory = Callable[[Settings], T]
 
+
 # Las fábricas reciben la configuración para poder leer, por ejemplo, la ruta de los pesos.
 # Los adaptadores con PyTorch deben importar sus librerías dentro de la fábrica (import
 # perezoso) para que la app arranque aunque no estén instaladas las dependencias [ml].
+def _mobilenet_classifier(settings: Settings) -> LetterClassifier:
+    from lsc_vision.infrastructure.classification.mobilenet import MobileNetLetterClassifier
+
+    return MobileNetLetterClassifier.from_models_dir(settings.models_dir)
+
+
 DETECTORS: dict[str, Factory[HandDetector]] = {
     "fake": lambda s: FakeHandDetector(),
+    # Provisional hasta el detector YOLO (#3): la mano va en el marco del centro.
+    "center": lambda s: CenterBoxDetector(),
 }
 CLASSIFIERS: dict[str, Factory[LetterClassifier]] = {
     "fake": lambda s: FakeLetterClassifier(),
+    "mobilenet": _mobilenet_classifier,
 }
 HAND_SEGMENTERS: dict[str, Factory[HandSegmenter]] = {
     "hsv": lambda s: HsvSkinSegmenter(),
