@@ -96,7 +96,7 @@ gh pr create --fill
 
 ```bash
 # backend
-cd backend && ruff check src tests && ruff format --check src tests && pytest
+cd backend && ruff check src tests training && ruff format --check src tests training && pytest
 # frontend
 cd frontend && npm run lint && npm test && npm run build
 ```
