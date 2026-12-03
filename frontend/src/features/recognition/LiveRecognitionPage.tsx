@@ -48,7 +48,7 @@ export function LiveRecognitionPage() {
       <div className="stage">
         <div className="video-wrapper">
           <video ref={webcam.videoRef} muted playsInline />
-          <DetectionOverlay analysis={analysis} showMasks={showMasks} />
+          <DetectionOverlay analysis={analysis} showMask={showMasks} flip />
         </div>
         <PredictionPanel
           analysis={analysis}

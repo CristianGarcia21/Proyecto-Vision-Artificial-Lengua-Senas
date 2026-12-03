@@ -3,11 +3,18 @@ import type { FrameAnalysis } from '../../api/types'
 
 interface Props {
   analysis: FrameAnalysis | null
-  showMasks: boolean
+  showMask: boolean
+  /** Voltear el dibujo para que coincida con la vista previa en espejo. */
+  flip: boolean
 }
 
-/** Dibuja sobre el video las cajas de las manos, la letra reconocida y (opcional) la máscara. */
-export function DetectionOverlay({ analysis, showMasks }: Props) {
+const MASK_COLOR = 'rgba(35, 70, 255, 0.35)'
+
+/**
+ * Dibuja sobre el video las esquinas del marco de cada mano y, opcionalmente, su máscara en azul.
+ * El video usa `object-fit: cover`, así que se aplica la misma escala y recorte centrado.
+ */
+export function DetectionOverlay({ analysis, showMask, flip }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
 
   useEffect(() => {
@@ -20,36 +27,62 @@ export function DetectionOverlay({ analysis, showMasks }: Props) {
     ctx.clearRect(0, 0, canvas.width, canvas.height)
     if (!analysis) return
 
-    const sx = canvas.width / analysis.width
-    const sy = canvas.height / analysis.height
+    const scale = Math.max(canvas.width / analysis.width, canvas.height / analysis.height)
+    const offsetX = (canvas.width - analysis.width * scale) / 2
+    const offsetY = (canvas.height - analysis.height * scale) / 2
+    let cancelled = false
 
     for (const hand of analysis.hands) {
-      if (showMasks && hand.mask) {
+      if (showMask && hand.mask) {
         const img = new Image()
         img.onload = () => {
-          ctx.globalAlpha = 0.35
-          ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
-          ctx.globalAlpha = 1
+          if (cancelled) return
+          // Se tiñe la máscara (blanco sobre negro) con el color de acento en un canvas auxiliar.
+          const tint = document.createElement('canvas')
+          tint.width = img.width
+          tint.height = img.height
+          const tctx = tint.getContext('2d')
+          if (!tctx) return
+          tctx.drawImage(img, 0, 0)
+          const pixels = tctx.getImageData(0, 0, tint.width, tint.height)
+          for (let i = 0; i < pixels.data.length; i += 4) pixels.data[i + 3] = pixels.data[i]
+          tctx.putImageData(pixels, 0, 0)
+          tctx.globalCompositeOperation = 'source-in'
+          tctx.fillStyle = MASK_COLOR
+          tctx.fillRect(0, 0, tint.width, tint.height)
+          ctx.drawImage(tint, offsetX, offsetY, analysis.width * scale, analysis.height * scale)
         }
         img.src = `data:image/png;base64,${hand.mask.png_base64}`
       }
 
-      const { x1, y1, x2, y2 } = hand.box
-      ctx.strokeStyle = '#22c55e'
-      ctx.lineWidth = 3
-      ctx.strokeRect(x1 * sx, y1 * sy, (x2 - x1) * sx, (y2 - y1) * sy)
+      const x1 = offsetX + hand.box.x1 * scale
+      const y1 = offsetY + hand.box.y1 * scale
+      const x2 = offsetX + hand.box.x2 * scale
+      const y2 = offsetY + hand.box.y2 * scale
+      const arm = Math.min(x2 - x1, y2 - y1) * 0.15
 
-      if (hand.prediction) {
-        const label = `${hand.prediction.letter} ${(hand.prediction.confidence * 100).toFixed(0)}%`
-        ctx.font = 'bold 20px system-ui'
-        const textWidth = ctx.measureText(label).width
-        ctx.fillStyle = '#22c55e'
-        ctx.fillRect(x1 * sx, y1 * sy - 28, textWidth + 12, 28)
-        ctx.fillStyle = '#052e16'
-        ctx.fillText(label, x1 * sx + 6, y1 * sy - 8)
+      ctx.strokeStyle = '#ffffff'
+      ctx.lineWidth = 4
+      ctx.lineCap = 'round'
+      ctx.lineJoin = 'round'
+      ctx.beginPath()
+      for (const [cx, cy, dx, dy] of [
+        [x1, y1, 1, 1],
+        [x2, y1, -1, 1],
+        [x1, y2, 1, -1],
+        [x2, y2, -1, -1],
+      ]) {
+        ctx.moveTo(cx + dx * arm, cy)
+        ctx.lineTo(cx, cy)
+        ctx.lineTo(cx, cy + dy * arm)
       }
+      ctx.stroke()
     }
-  }, [analysis, showMasks])
 
-  return <canvas ref={canvasRef} className="overlay" />
+    return () => {
+      cancelled = true
+    }
+  }, [analysis, showMask])
+
+  return <canvas ref={canvasRef} className={flip ? 'overlay overlay--flip' : 'overlay'} aria-hidden="true" />
 }
