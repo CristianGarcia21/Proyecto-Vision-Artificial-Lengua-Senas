@@ -14,6 +14,7 @@ export function LiveRecognitionPage() {
   const { analysis, status, fps } = useLiveRecognition(
     webcam.videoRef,
     webcam.status === 'active',
+    { fps: 10, mirror: false },
     (result) => {
       const prediction = result.hands[0]?.prediction ?? null
       setWordState((state) => nextWordState(state, prediction, WORD_OPTIONS))
