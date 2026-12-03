@@ -5,17 +5,68 @@ pytest.importorskip("torchvision")
 
 import numpy as np  # noqa: E402
 from PIL import Image  # noqa: E402
+from torch import nn  # noqa: E402
 
 from training.classifier import (  # noqa: E402
     CheckpointMeta,
     EarlyStopping,
     build_model,
     build_transforms,
+    configure_trainable,
     count_parameters,
+    freeze_inactive_batchnorm,
     load_checkpoint,
+    parameter_groups,
     save_checkpoint,
 )
+from training.export_classifier import export  # noqa: E402
 from training.train_classifier import main  # noqa: E402
+
+ARCH = "mobilenet_v3_small"
+
+
+def test_configure_trainable_levels():
+    model = build_model(ARCH, 5, pretrained=False, freeze_backbone=False)
+    counts = {}
+    for blocks in (0, 2, 4, -1):
+        configure_trainable(model, ARCH, blocks)
+        counts[blocks] = count_parameters(model)[0]
+    total = count_parameters(model)[1]
+    assert counts[0] < counts[2] < counts[4] < counts[-1] == total
+    assert counts[0] == sum(p.numel() for p in model.classifier[3].parameters())
+
+
+def test_configure_trainable_unfreezes_the_last_blocks():
+    model = build_model(ARCH, 5, pretrained=False)
+    configure_trainable(model, ARCH, 2)
+    flags = [any(p.requires_grad for p in block.parameters()) for block in model.features]
+    assert flags[-2:] == [True, True]
+    assert not any(flags[:-2])
+
+
+def test_configure_trainable_rejects_too_many_blocks():
+    with pytest.raises(ValueError):
+        configure_trainable(build_model(ARCH, 5, pretrained=False), ARCH, 99)
+
+
+def test_parameter_groups_use_lower_lr_for_backbone():
+    model = build_model(ARCH, 5, pretrained=False)
+    configure_trainable(model, ARCH, 2)
+    groups = parameter_groups(model, ARCH, head_lr=1e-3, backbone_lr=1e-4)
+    assert [g["lr"] for g in groups] == [1e-3, 1e-4]
+    grouped = sum(p.numel() for g in groups for p in g["params"])
+    assert grouped == count_parameters(model)[0]
+
+
+def test_frozen_batchnorm_stays_in_eval_mode():
+    model = build_model(ARCH, 5, pretrained=False)
+    configure_trainable(model, ARCH, 1)
+    model.train()
+    freeze_inactive_batchnorm(model)
+    norms = [m for m in model.features.modules() if isinstance(m, nn.BatchNorm2d)]
+    last_block = list(model.features[-1].modules())
+    assert all(not m.training for m in norms if m not in last_block)
+    assert all(m.training for m in norms if m in last_block)
 
 
 def test_build_model_replaces_head_and_freezes_backbone():
@@ -93,3 +144,34 @@ def test_training_cli_end_to_end(tmp_path):
     assert (run / "metrics.json").exists()
     assert summary["labels"] == ["A", "B"]
     assert 0.0 <= summary["best_val_acc"] <= 1.0
+
+    # Etapa 2 partiendo del checkpoint anterior, y exportación para la API.
+    stage2 = main(
+        [
+            "--data", str(data), "--arch", "mobilenet_v3_small", "--epochs", "1",
+            "--batch-size", "4", "--image-size", "32", "--workers", "0",
+            "--runs-dir", str(tmp_path / "runs"), "--run-name", "t2",
+            "--init-from", str(run / "best.pt"), "--trainable-blocks", "2",
+        ]
+    )  # fmt: skip
+    assert stage2["stage"] == "etapa2-finetuning-2-bloques"
+    assert stage2["trainable_params"] > summary["trainable_params"]
+
+    target = export(tmp_path / "runs" / "t2" / "best.pt", tmp_path / "models")
+    assert target.name == "letter_classifier.pt"
+    assert (tmp_path / "models" / "labels.json").exists()
+
+
+def test_stage2_rejects_checkpoint_with_other_labels(tmp_path):
+    data = make_imagefolder(tmp_path / "data")
+    model = build_model(ARCH, 3, pretrained=False)
+    meta = CheckpointMeta(ARCH, ["X", "Y", "Z"], 32, "test", {})
+    save_checkpoint(tmp_path / "otro.pt", model, meta)
+    with pytest.raises(ValueError, match="no coinciden"):
+        main(
+            [
+                "--data", str(data), "--arch", ARCH, "--epochs", "1", "--workers", "0",
+                "--image-size", "32", "--runs-dir", str(tmp_path / "runs"),
+                "--init-from", str(tmp_path / "otro.pt"), "--trainable-blocks", "1",
+            ]
+        )  # fmt: skip
