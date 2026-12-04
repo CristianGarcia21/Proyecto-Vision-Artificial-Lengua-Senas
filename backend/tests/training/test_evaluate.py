@@ -13,6 +13,7 @@ from training.classifier import CheckpointMeta, build_model, save_checkpoint  # 
 from training.evaluate_classifier import (  # noqa: E402
     confused_pairs,
     main,
+    measure_latency,
     render_confusion_matrix,
     summarize,
 )
@@ -95,6 +96,39 @@ def test_cli_writes_report_matrix_and_csv(tmp_path):
     rows = (out / "per_letter.csv").read_text(encoding="utf-8").splitlines()
     assert rows[0] == "letter,precision,recall,f1,support"
     assert len(rows) == 1 + len(LABELS)
+
+
+def test_measure_latency_is_positive_milliseconds_per_image():
+    model = build_model("mobilenet_v3_small", 3, pretrained=False)
+    latency = measure_latency(model, image_size=64, device=torch.device("cpu"), runs=3, warmup=1)
+    assert 0 < latency < 10_000
+
+
+def test_cli_reports_model_size_and_latency(tmp_path):
+    # #23: la comparación de backbones necesita tamaño y latencia, no solo accuracy.
+    checkpoint = make_checkpoint(tmp_path / "best.pt")
+    data = make_set(tmp_path / "val", LABELS)
+    out = tmp_path / "eval"
+
+    main([str(checkpoint), str(data), "--out", str(out), "--workers", "0", "--latency-runs", "3"])
+
+    report = json.loads((out / "metrics.json").read_text(encoding="utf-8"))
+    assert report["model"]["arch"] == "mobilenet_v3_small"
+    assert report["model"]["params"] > 0
+    assert report["model"]["checkpoint_mb"] == pytest.approx(
+        checkpoint.stat().st_size / 1e6, rel=1e-3
+    )
+    assert report["model"]["latency_ms"] > 0
+    assert report["model"]["latency_device"] == "cpu" or "cuda" in report["model"]["latency_device"]
+
+
+def test_cli_can_skip_latency(tmp_path):
+    checkpoint = make_checkpoint(tmp_path / "best.pt")
+    data = make_set(tmp_path / "val", LABELS)
+    main([str(checkpoint), str(data), "--out", str(tmp_path / "e"), "--workers", "0",
+          "--latency-runs", "0"])  # fmt: skip
+    report = json.loads((tmp_path / "e" / "metrics.json").read_text(encoding="utf-8"))
+    assert report["model"]["latency_ms"] is None
 
 
 def test_cli_prints_on_a_windows_console(tmp_path, monkeypatch):

@@ -97,6 +97,19 @@ def test_prepare_drops_copies_of_train_images_from_val_and_test(tmp_path):
     assert prepare(src, tmp_path / "out") == {"train": {"A": 1}}
 
 
+def test_prepare_keeps_every_crop_when_two_copies_are_in_train(tmp_path):
+    # Dos copias de la misma foto en train no deben pisarse: el conteo debe ser real.
+    src = _export(
+        tmp_path / "src",
+        {
+            ("train", "foto_jpg.rf.aaa"): ["0 0.5 0.5 0.2 0.2"],
+            ("train", "foto_jpg.rf.bbb"): ["0 0.5 0.5 0.2 0.2"],
+        },
+    )
+    assert prepare(src, tmp_path / "out") == {"train": {"A": 2}}
+    assert len(list((tmp_path / "out" / "train" / "A").glob("*.jpg"))) == 2
+
+
 def test_prepare_rejects_missing_export(tmp_path):
     with pytest.raises(FileNotFoundError):
         prepare(tmp_path / "nada", tmp_path / "out")

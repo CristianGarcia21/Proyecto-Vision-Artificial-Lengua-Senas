@@ -61,6 +61,21 @@ def test_preprocess_matches_training_transform(classifier):
     assert torch.allclose(classifier.preprocess(bgr), expected)
 
 
+@pytest.mark.parametrize("arch", ["efficientnet_b0", "resnet18"])
+def test_loads_checkpoint_of_second_backbones(tmp_path, arch):
+    # #23: si gana otro backbone, la API debe poder cargarlo.
+    from training.classifier import CheckpointMeta, build_model, save_checkpoint
+
+    model = build_model(arch, len(LABELS), pretrained=False)
+    save_checkpoint(
+        tmp_path / "letter_classifier.pt", model, CheckpointMeta(arch, LABELS, 224, "t", {})
+    )
+    (tmp_path / "labels.json").write_text(json.dumps({"labels": LABELS}), encoding="utf-8")
+
+    loaded = MobileNetLetterClassifier.from_models_dir(tmp_path, device="cpu")
+    assert loaded.classify(np.full((80, 80, 3), 128, dtype=np.uint8)).letter in LABELS
+
+
 def test_loads_exported_checkpoint(tmp_path):
     from training.classifier import CheckpointMeta, build_model, save_checkpoint
 

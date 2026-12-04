@@ -96,7 +96,8 @@ def prepare(
                 crop = padded[y1 + side : y1 + 2 * side, x1 + side : x1 + 2 * side]
                 folder = out / split / letter
                 folder.mkdir(parents=True, exist_ok=True)
-                cv2.imwrite(str(folder / f"{original}_{k}.jpg"), crop)
+                # El nombre completo (con el hash de Roboflow) evita que una copia pise a otra.
+                cv2.imwrite(str(folder / f"{image_path.stem}_{k}.jpg"), crop)
                 counts[split][letter] += 1
 
     return {split: dict(letters) for split, letters in counts.items()}
