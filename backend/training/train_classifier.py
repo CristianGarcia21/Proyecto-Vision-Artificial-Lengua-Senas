@@ -12,6 +12,9 @@ Uso (desde `backend/`, después de `python -m training.prepare_lsc70`):
     python -m training.train_classifier --init-from runs/mnv3l_etapa1/best.pt \\
         --trainable-blocks 4 --lr 1e-3 --backbone-lr 1e-4 --run-name mnv3l_ft4
 
+`--extra-data` suma otras carpetas con train/ y val/ (p. ej. los recortes de Roboflow de
+`training/roboflow.py`, #43). Pueden traer solo algunas letras; las letras las define `--data`.
+
 Salida en `runs/<run-name>/`:
     best.pt          mejor checkpoint según accuracy de validación (pesos + metadatos)
     history.csv      pérdida y accuracy por época
@@ -22,11 +25,12 @@ from __future__ import annotations
 
 import argparse
 import csv
+import os
 import time
 from pathlib import Path
 
 import torch
-from torch.utils.data import DataLoader
+from torch.utils.data import ConcatDataset, DataLoader, Dataset
 from torchvision.datasets import ImageFolder
 
 from training.classifier import (
@@ -51,6 +55,13 @@ from training.classifier import (
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p = argparse.ArgumentParser(description="Entrena el clasificador de letras (transfer learning)")
     p.add_argument("--data", type=Path, default=Path("data/lsc70_split"))
+    p.add_argument(
+        "--extra-data",
+        type=Path,
+        nargs="*",
+        default=[],
+        help="Otras carpetas con train/ y val/ que se suman (solo letras de --data)",
+    )
     p.add_argument("--arch", choices=sorted(ARCHITECTURES), default="mobilenet_v3_large")
     p.add_argument("--init-from", type=Path, default=None, help="Checkpoint de partida (etapa 2)")
     p.add_argument(
@@ -85,9 +96,34 @@ def stage_name(trainable_blocks: int) -> str:
     return f"etapa2-finetuning-{trainable_blocks}-bloques"
 
 
-def make_loader(root: Path, train: bool, args: argparse.Namespace) -> DataLoader:
-    dataset = ImageFolder(root, transform=build_transforms(train, args.image_size, args.augment))
-    return DataLoader(
+class LetterFolder(ImageFolder):
+    """ImageFolder con las letras fijas: una carpeta extra puede traer solo algunas."""
+
+    def __init__(self, root: Path, classes: list[str], transform) -> None:
+        self._fixed = list(classes)
+        super().__init__(root, transform=transform, allow_empty=True)
+
+    def find_classes(self, directory: str) -> tuple[list[str], dict[str, int]]:
+        present = sorted(e.name for e in os.scandir(directory) if e.is_dir())
+        unknown = [c for c in present if c not in self._fixed]
+        if unknown:
+            raise ValueError(f"{directory} tiene letras que no están en --data: {unknown}")
+        return self._fixed, {c: i for i, c in enumerate(self._fixed)}
+
+
+def make_loader(
+    roots: list[Path], split: str, args: argparse.Namespace
+) -> tuple[DataLoader, list[str]]:
+    """Une `<raíz>/<split>` de todas las raíces; las letras salen de la primera."""
+    train = split == "train"
+    transform = build_transforms(train, args.image_size, args.augment)
+    first = ImageFolder(roots[0] / split, transform=transform)
+    parts: list[Dataset] = [first]
+    for root in roots[1:]:
+        if (root / split).is_dir():
+            parts.append(LetterFolder(root / split, first.classes, transform))
+    dataset = parts[0] if len(parts) == 1 else ConcatDataset(parts)
+    loader = DataLoader(
         dataset,
         batch_size=args.batch_size,
         shuffle=train,
@@ -95,6 +131,7 @@ def make_loader(root: Path, train: bool, args: argparse.Namespace) -> DataLoader
         pin_memory=torch.cuda.is_available(),
         persistent_workers=args.workers > 0,
     )
+    return loader, first.classes
 
 
 def build(args: argparse.Namespace, labels: list[str], device: torch.device) -> torch.nn.Module:
@@ -122,10 +159,10 @@ def main(argv: list[str] | None = None) -> dict:
     )
     run_dir.mkdir(parents=True, exist_ok=True)
 
-    train_loader = make_loader(args.data / "train", True, args)
-    val_loader = make_loader(args.data / "val", False, args)
-    labels = train_loader.dataset.classes
-    if val_loader.dataset.classes != labels:
+    roots = [args.data, *args.extra_data]
+    train_loader, labels = make_loader(roots, "train", args)
+    val_loader, val_labels = make_loader(roots, "val", args)
+    if val_labels != labels:
         raise ValueError("train y val tienen clases distintas")
 
     model = build(args, labels, device)
@@ -197,6 +234,8 @@ def main(argv: list[str] | None = None) -> dict:
         "labels": labels,
         "trainable_params": trainable,
         "total_params": total,
+        "train_images": len(train_loader.dataset),
+        "val_images": len(val_loader.dataset),
         "best_epoch": best_epoch,
         "best_val_acc": stopper.best,
         "epochs_run": len(history),

@@ -102,7 +102,7 @@ Entrenamiento de modelos: ver [backend/training/README.md](backend/training/READ
 ## Datasets
 
 - **LSC70**, Universidad del Cauca (Mendeley Data): alfabeto y números de la LSC.
-- **LenguaSenasColombiana** (Roboflow Universe): imágenes etiquetadas en formato YOLO.
+- **lenguaje de señas Colombia** (Roboflow Universe, alejo071526, CC BY 4.0): fotos reales con una caja por mano, en formato YOLO. Se suman al entrenamiento del clasificador (#43).
 
 Los datasets no se suben al repositorio (ver `backend/training/README.md`).
 
