@@ -122,27 +122,32 @@ iguales de un video). Para generalizar mejor se suman los recortes de mano del d
 1. Descargar la versión 1 en formato **YOLOv8** desde Roboflow (cuenta gratuita y API key) en
    `backend/data/roboflow/alejo_v1/`.
 2. Recortar la mano de cada foto (cuadrado de 1,25 × el lado mayor de la caja, solo las 21
-   letras estáticas). Las copias de una misma foto en train y en valid/test se descartan:
+   letras estáticas). Las copias de una misma foto en train y en valid/test se descartan.
+   `--exclude` omite las letras que ese dataset hace con otra forma que INSOR y LSC70 (#45):
+   F con los dedos abiertos, Q y X con el índice apuntando, T con el índice en el mentón.
 
    ```bash
-   python -m training.roboflow data/roboflow/alejo_v1 data/roboflow_alejo
+   python -m training.roboflow data/roboflow/alejo_v1 data/roboflow_alejo_limpio --exclude F Q T X
    ```
 
 3. Entrenar con `--extra-data`, que suma train/ y val/ de otras carpetas:
 
    ```bash
-   python -m training.train_classifier --extra-data data/roboflow_alejo \
+   python -m training.train_classifier --extra-data data/roboflow_alejo_limpio \
        --init-from runs/mnv3l_etapa1/best.pt --trainable-blocks 8 --lr 1e-3 \
-       --backbone-lr 1e-4 --epochs 40 --patience 8 --augment strong --run-name mnv3l_rf_alejo
+       --backbone-lr 1e-4 --epochs 40 --patience 8 --augment strong --run-name mnv3l_rf_limpio
    ```
 
 | Modelo | Fotos propias (211) | LSC70 val (1.260) |
 |---|---:|---:|
 | Solo LSC70 (`mnv3l_r1_strong`) | 57,8 % (F1 0,550) | 90,3 % |
-| **LSC70 + Roboflow alejo (`mnv3l_rf_alejo`, actual)** | **67,3 % (F1 0,659)** | 89,0 % |
+| LSC70 + Roboflow alejo (`mnv3l_rf_alejo`, #43) | 67,3 % (F1 0,659) | 89,0 % |
+| **LSC70 + Roboflow sin F, Q, T, X (`mnv3l_rf_limpio`, #45, actual)** | **68,7 % (F1 0,667)** | 88,6 % |
 
-Mejoran sobre todo E (10 → 70 %), W (40 → 90 %) y B (40 → 80 %). Siguen en 0 % la A y la X, que
-se confunden entre ellas y con la Q. Se descartó el dataset *LenguaSenasColombiana* (senassist):
+Con Roboflow mejoran sobre todo E (10 → 80 %), B (40 → 80 %) y W (40 → 70 %). Siguen en 0 % la A,
+la X y la T en las fotos propias. Excluir las cuatro letras no las recuperó: la causa no son
+esas etiquetas sino cómo se ven las señas en esas fotos (el ángulo de la mano, o una T distinta
+a la del alfabeto de INSOR). Se descartó el dataset *LenguaSenasColombiana* (senassist):
 son imágenes de internet (dibujos, íconos y tablas del alfabeto de la lengua de señas
 americana) y su licencia figura como privada.
 

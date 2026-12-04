@@ -8,6 +8,8 @@ Uso (desde `backend/`), con el export descargado en `data/roboflow/alejo_v1`:
 
     python -m training.roboflow data/roboflow/alejo_v1 data/roboflow_alejo
 
+Con `--exclude F Q T X` se omiten letras que ese dataset hace con otra forma (#45).
+
 Salida en formato ImageFolder: `<salida>/{train,val,test}/<LETRA>/*.jpg`. Si Roboflow dejó la
 misma foto original en train y en valid/test, la copia de valid/test se descarta (fuga de datos).
 Los datos no se suben al repo.
@@ -56,8 +58,14 @@ def original_name(stem: str) -> str:
     return _RF_SUFFIX.sub("", stem)
 
 
-def prepare(src: Path, out: Path, scale: float = 1.25) -> dict[str, dict[str, int]]:
-    """Recorta todas las manos del export; devuelve cuántos recortes hay por split y letra."""
+def prepare(
+    src: Path, out: Path, scale: float = 1.25, exclude: set[str] | frozenset[str] = frozenset()
+) -> dict[str, dict[str, int]]:
+    """Recorta todas las manos del export; devuelve cuántos recortes hay por split y letra.
+
+    `exclude`: letras que no se guardan, p. ej. las que el dataset hace con otra forma (#45).
+    """
+    keep = set(STATIC_LETTERS) - {letter.upper() for letter in exclude}
     data_yaml = src / "data.yaml"
     if not data_yaml.exists():
         raise FileNotFoundError(f"No hay export de Roboflow en {src}")
@@ -77,7 +85,7 @@ def prepare(src: Path, out: Path, scale: float = 1.25) -> dict[str, dict[str, in
             image = None
             for k, row in enumerate(r.split() for r in rows if r.strip()):
                 letter = names[int(row[0])]
-                if letter not in STATIC_LETTERS:
+                if letter not in keep:
                     continue
                 if image is None:
                     image = cv2.imread(str(image_path))
@@ -99,8 +107,9 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("src", type=Path, help="Carpeta del export (con data.yaml)")
     p.add_argument("out", type=Path, help="Carpeta de salida (formato ImageFolder)")
     p.add_argument("--scale", type=float, default=1.25, help="Lado del recorte / lado de la caja")
+    p.add_argument("--exclude", nargs="*", default=[], help="Letras que no se usan")
     args = p.parse_args(argv)
-    counts = prepare(args.src, args.out, args.scale)
+    counts = prepare(args.src, args.out, args.scale, set(args.exclude))
     for split, letters in counts.items():
         detail = " ".join(f"{k}={v}" for k, v in sorted(letters.items()))
         print(f"{split}: {sum(letters.values())} recortes | {detail}")
