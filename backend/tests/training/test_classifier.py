@@ -87,6 +87,22 @@ def test_build_model_can_train_everything():
     assert trainable == total
 
 
+@pytest.mark.parametrize("arch", ["efficientnet_b0", "resnet18"])
+def test_second_backbones_get_a_new_head_and_train_in_stages(arch):
+    # #23: mismo protocolo que MobileNetV3 con otro backbone.
+    model = build_model(arch, num_classes=5, pretrained=False)
+    assert model(torch.zeros(1, 3, 64, 64)).shape == (1, 5)
+    trainable_head, total = count_parameters(model)
+    assert 0 < trainable_head < total  # etapa 1: solo la capa final
+
+    configure_trainable(model, arch, 2)
+    trainable_stage2, _ = count_parameters(model)
+    assert trainable_stage2 > trainable_head
+
+    groups = parameter_groups(model, arch, head_lr=1e-3, backbone_lr=1e-4)
+    assert [g["lr"] for g in groups] == [1e-3, 1e-4]
+
+
 def test_build_model_rejects_unknown_arch():
     with pytest.raises(ValueError, match="Opciones"):
         build_model("vgg-gigante", 5, pretrained=False)

@@ -164,14 +164,42 @@ Los pares tienen sentido: son señas con una forma general parecida que cambian 
 (en Y y en U el meñique va extendido; M y N son puños que difieren en cuántos dedos cubren el
 pulgar).
 
+## Comparar backbones (issue #23)
+
+Mismo protocolo para las tres redes: etapa 1 con el backbone congelado (solo LSC70, 30 épocas)
+y etapa 2 con LSC70 + Roboflow limpio, aumentación fuerte y más o menos la mitad final del
+backbone descongelada (`--trainable-blocks`: 8 de 17 en MobileNetV3, 4 de 9 en EfficientNet-B0,
+2 de 5 en ResNet18). Por ejemplo:
+
+```bash
+python -m training.train_classifier --arch efficientnet_b0 --epochs 30 --run-name effb0_etapa1
+python -m training.train_classifier --arch efficientnet_b0 --extra-data data/roboflow_alejo_limpio \
+    --init-from runs/effb0_etapa1/best.pt --trainable-blocks 4 --lr 1e-3 --backbone-lr 1e-4 \
+    --epochs 40 --patience 8 --augment strong --run-name effb0_rf_limpio
+```
+
+`evaluate_classifier.py` reporta también parámetros, tamaño y latencia por imagen (batch de 1).
+
+| Backbone | Fotos propias (211) | LSC70 val | Parámetros | Archivo | GPU | CPU (4 hilos) |
+|---|---:|---:|---:|---:|---:|---:|
+| **MobileNetV3-Large (elegido)** | **68,7 %** · F1 0,667 | 88,7 % | 4,2 M | 17,1 MB | 6,6 ms | **15,1 ms** |
+| EfficientNet-B0 | 67,8 % · F1 0,660 | 89,9 % | 4,0 M | 16,4 MB | 8,7 ms | 21,3 ms |
+| ResNet18 | 66,8 % · F1 0,627 | 89,8 % | 11,2 M | 44,8 MB | 2,3 ms | 28,5 ms |
+
+Con datos reales los tres rinden igual (2 puntos de diferencia, dentro del margen con 10 fotos
+por letra). Se queda **MobileNetV3-Large**: es el más rápido en CPU, donde corre la app en
+Docker, y de los más pequeños. ResNet18 solo gana en GPU. Las letras que fallan (T en 0 % con
+los tres; A y X a lo sumo 10 %) no mejoran cambiando de red: necesitan más datos.
+
 ## Estructura (cada script lo crea su issue)
 
 | Script | Qué hace | Issue |
 |---|---|---|
 | `prepare_lsc70.py` | Divide LSC70 en train/val/test **por persona** (sin fuga de datos) | B1 |
+| `roboflow.py` | Recorta la mano de un export YOLO de Roboflow, por letra | #43 |
 | `train_detector.py` | Entrena YOLO para detectar la mano | A2 |
-| `train_classifier.py` | Entrena la CNN (MobileNetV3) con transfer learning | B2 |
-| `evaluate_classifier.py` | Matriz de confusión y métricas por letra | #22 |
+| `train_classifier.py` | Entrena la CNN (MobileNetV3, EfficientNet-B0, ResNet18) con transfer learning | B2, #23 |
+| `evaluate_classifier.py` | Matriz de confusión, métricas por letra, tamaño y latencia | #22, #23 |
 | `evaluate_segmentation.py` | IoU de HSV / K-means / SAM contra máscaras de referencia | A6 |
 | `benchmark_async.py` | FPS de inferencia síncrona contra asíncrona | B4 |
 

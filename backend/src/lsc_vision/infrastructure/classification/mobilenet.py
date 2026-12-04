@@ -24,21 +24,26 @@ from lsc_vision.domain.models import Image, LetterPrediction
 IMAGENET_MEAN = (0.485, 0.456, 0.406)
 IMAGENET_STD = (0.229, 0.224, 0.225)
 
+# Arquitectura → (constructor de torchvision, (módulo padre, atributo) de la capa final).
+# Debe coincidir con `training/classifier.py`, que es donde se entrenan.
 _ARCHITECTURES = {
-    "mobilenet_v3_large": models.mobilenet_v3_large,
-    "mobilenet_v3_small": models.mobilenet_v3_small,
+    "mobilenet_v3_large": (models.mobilenet_v3_large, lambda m: (m.classifier, "3")),
+    "mobilenet_v3_small": (models.mobilenet_v3_small, lambda m: (m.classifier, "3")),
+    "efficientnet_b0": (models.efficientnet_b0, lambda m: (m.classifier, "1")),
+    "resnet18": (models.resnet18, lambda m: (m, "fc")),
 }
 
 
 def _build_network(arch: str, num_classes: int) -> nn.Module:
     try:
-        factory = _ARCHITECTURES[arch]
+        factory, head = _ARCHITECTURES[arch]
     except KeyError:
         options = ", ".join(sorted(_ARCHITECTURES))
         raise ValueError(f"Arquitectura desconocida: {arch}. Opciones: {options}") from None
     model = factory(weights=None)
-    old: nn.Linear = model.classifier[3]
-    model.classifier[3] = nn.Linear(old.in_features, num_classes)
+    parent, attr = head(model)
+    old: nn.Linear = getattr(parent, attr)
+    setattr(parent, attr, nn.Linear(old.in_features, num_classes))
     return model
 
 

@@ -36,6 +36,21 @@ def _mobilenet_head(model: nn.Module) -> tuple[nn.Module, str]:
     return model.classifier, "3"
 
 
+def _efficientnet_head(model: nn.Module) -> tuple[nn.Module, str]:
+    return model.classifier, "1"  # classifier = Sequential(Dropout, Linear)
+
+
+def _resnet_blocks(model: nn.Module) -> nn.Sequential:
+    # ResNet no agrupa sus bloques: entrada (conv1 + bn1) y las cuatro etapas layer1..layer4.
+    return nn.Sequential(
+        nn.Sequential(model.conv1, model.bn1),
+        model.layer1,
+        model.layer2,
+        model.layer3,
+        model.layer4,
+    )
+
+
 ARCHITECTURES: dict[str, Architecture] = {
     "mobilenet_v3_large": Architecture(
         models.mobilenet_v3_large,
@@ -50,6 +65,21 @@ ARCHITECTURES: dict[str, Architecture] = {
         _mobilenet_head,
         blocks=lambda m: m.features,
         classifier=lambda m: m.classifier,
+    ),
+    # Segundo backbone para comparar (#23).
+    "efficientnet_b0": Architecture(
+        models.efficientnet_b0,
+        models.EfficientNet_B0_Weights.DEFAULT,
+        _efficientnet_head,
+        blocks=lambda m: m.features,  # 9 etapas
+        classifier=lambda m: m.classifier,
+    ),
+    "resnet18": Architecture(
+        models.resnet18,
+        models.ResNet18_Weights.DEFAULT,
+        lambda m: (m, "fc"),
+        blocks=_resnet_blocks,  # 5 bloques
+        classifier=lambda m: m.fc,
     ),
 }
 

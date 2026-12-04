@@ -13,6 +13,9 @@ Salida en `--out` (por defecto `<carpeta del checkpoint>/eval_<nombre del conjun
     per_letter.csv         precisión, recall, F1 y soporte por letra
     confusion_matrix.png   matriz de confusión normalizada por fila (lo real)
 
+`metrics.json` incluye también el tamaño del modelo y la latencia por imagen (batch de 1), para
+comparar backbones (#23). `--latency-runs 0` la omite.
+
 El split `test` de LSC70 se reserva para la evaluación final (#15): úsalo una sola vez.
 """
 
@@ -20,6 +23,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import time
 from pathlib import Path
 
 import cv2
@@ -123,6 +127,32 @@ def render_confusion_matrix(cm: np.ndarray, labels: list[str], path: Path, title
     cv2.imwrite(str(path), image)
 
 
+def measure_latency(
+    model: torch.nn.Module,
+    image_size: int,
+    device: torch.device,
+    runs: int = 50,
+    warmup: int = 10,
+) -> float:
+    """Milisegundos promedio por imagen con batch de 1, como en el reconocimiento en vivo."""
+    model.eval()
+    image = torch.zeros(1, 3, image_size, image_size, device=device)
+
+    def sync() -> None:
+        if device.type == "cuda":
+            torch.cuda.synchronize(device)
+
+    with torch.inference_mode():
+        for _ in range(warmup):
+            model(image)
+        sync()
+        start = time.perf_counter()
+        for _ in range(runs):
+            model(image)
+        sync()
+    return (time.perf_counter() - start) / runs * 1000
+
+
 def predict(
     model: torch.nn.Module, loader: DataLoader, to_model: list[int], device: torch.device
 ) -> tuple[list[int], list[int]]:
@@ -161,6 +191,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument("--batch-size", type=int, default=64)
     p.add_argument("--workers", type=int, default=4)
     p.add_argument("--top-pairs", type=int, default=10)
+    p.add_argument("--latency-runs", type=int, default=50, help="0 = no medir la latencia")
     return p.parse_args(argv)
 
 
@@ -182,6 +213,18 @@ def main(argv: list[str] | None = None) -> dict:
         np.array(report["confusion_matrix"]), meta.labels, args.top_pairs
     )
     report["checkpoint"] = str(args.checkpoint)
+    latency = (
+        measure_latency(model, meta.image_size, device, args.latency_runs)
+        if args.latency_runs > 0
+        else None
+    )
+    report["model"] = {
+        "arch": meta.arch,
+        "params": sum(p.numel() for p in model.parameters()),
+        "checkpoint_mb": args.checkpoint.stat().st_size / 1e6,
+        "latency_ms": latency,
+        "latency_device": str(device) if latency is not None else None,
+    }
     report["data"] = str(args.data)
 
     out = args.out or args.checkpoint.parent / f"eval_{args.data.name}"
@@ -202,6 +245,11 @@ def main(argv: list[str] | None = None) -> dict:
     print("Pares más confundidos (real -> predicha):")
     for pair in report["confused_pairs"]:
         print(f"  {pair['true']} -> {pair['predicted']}: {pair['count']} ({pair['rate']:.0%})")
+    m = report["model"]
+    size = f"{m['arch']}: {m['params'] / 1e6:.1f} M parámetros, {m['checkpoint_mb']:.1f} MB"
+    if m["latency_ms"] is not None:
+        size += f", {m['latency_ms']:.1f} ms por imagen en {m['latency_device']}"
+    print(size)
     print(f"Resultados en {out.resolve()}")
     return report
 
