@@ -38,7 +38,7 @@ Factory = Callable[[Settings], T]
 def _mobilenet_classifier(settings: Settings) -> LetterClassifier:
     from lsc_vision.infrastructure.classification.mobilenet import MobileNetLetterClassifier
 
-    return MobileNetLetterClassifier.from_models_dir(settings.models_dir)
+    return MobileNetLetterClassifier.from_models_dir(settings.models_dir, device=settings.device)
 
 
 DETECTORS: dict[str, Factory[HandDetector]] = {

@@ -94,6 +94,26 @@ def test_loads_exported_checkpoint(tmp_path):
     assert prediction.confidence == pytest.approx(float(expected.max()), abs=1e-5)
 
 
+def test_device_setting_forces_where_the_model_runs(tmp_path):
+    # LSC_DEVICE=cpu: medir en CPU aunque haya GPU (#12) o correr en Docker sin GPU (#14).
+    from lsc_vision.container import CLASSIFIERS
+    from training.classifier import CheckpointMeta, build_model, save_checkpoint
+
+    model = build_model("mobilenet_v3_small", len(LABELS), pretrained=False)
+    meta = CheckpointMeta("mobilenet_v3_small", LABELS, 224, "t", {})
+    save_checkpoint(tmp_path / "letter_classifier.pt", model, meta)
+    (tmp_path / "labels.json").write_text(json.dumps({"labels": LABELS}), encoding="utf-8")
+
+    settings = Settings(_env_file=None, classifier="mobilenet", models_dir=tmp_path, device="cpu")
+    assert CLASSIFIERS["mobilenet"](settings).device == torch.device("cpu")
+
+
+def test_empty_device_chooses_automatically():
+    # `LSC_DEVICE=` vacío (como en .env.example) no debe romper: elige GPU o CPU solo.
+    classifier = MobileNetLetterClassifier(labels=LABELS, arch="mobilenet_v3_small", device="")
+    assert classifier.device.type in {"cpu", "cuda"}
+
+
 def test_container_builds_mobilenet_from_models_dir(tmp_path):
     from training.classifier import CheckpointMeta, build_model, save_checkpoint
 

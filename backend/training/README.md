@@ -191,6 +191,42 @@ por letra). Se queda **MobileNetV3-Large**: es el más rápido en CPU, donde cor
 Docker, y de los más pequeños. ResNet18 solo gana en GPU. Las letras que fallan (T en 0 % con
 los tres; A y X a lo sumo 10 %) no mejoran cambiando de red: necesitan más datos.
 
+## Inferencia síncrona contra asíncrona (issue #12)
+
+Una cámara simulada entrega frames a 30 FPS durante 10 s y el mismo pipeline de la API los
+procesa de dos formas: **síncrona** (uno a la vez, en orden y bloqueante) y **asíncrona** (como
+`/ws/recognize`: cola de último frame y un hilo de inferencia). La latencia va desde que el
+frame llega al sistema hasta que sale su resultado.
+
+```bash
+python -m training.benchmark_async --name fake                       # adaptadores fake
+python -m training.benchmark_async --extra-ms 60 --name fake_pesado  # simula un pipeline pesado
+python -m training.benchmark_async --detector center --classifier mobilenet --name real_gpu
+python -m training.benchmark_async --detector center --classifier mobilenet --cpu --threads 1 \
+    --name real_cpu1
+```
+
+| Configuración | Inferencia | Modo | Resultados/s | Latencia media | p95 | Descartados | Sin procesar |
+|---|---:|---|---:|---:|---:|---:|---:|
+| Fake | 0,8 ms | sync | 30,0 | 2 ms | 4 ms | 0 | 0 |
+| | | async | 30,0 | 2 ms | 4 ms | 0 | 0 |
+| Fake + 60 ms | 61,7 ms | sync | 16,0 | 2.346 ms | 4.401 ms | 0 | 140 |
+| | | async | 15,9 | **79 ms** | **101 ms** | 139 | 2 |
+| Real, GPU | 17,4 ms | sync | 30,0 | 20 ms | 24 ms | 0 | 0 |
+| | | async | 29,9 | 19 ms | 22 ms | 1 | 0 |
+| Real, CPU 4 hilos | 31,5 ms | sync | 30,0 | 137 ms | 449 ms | 0 | 0 |
+| | | async | 26,2 | **53 ms** | **73 ms** | 37 | 1 |
+| Real, CPU 1 hilo | 37,7 ms | sync | 26,8 | 547 ms | 1.041 ms | 0 | 32 |
+| | | async | 25,7 | **55 ms** | **75 ms** | 41 | 2 |
+
+"Real" es el detector `center` + MobileNetV3-Large + segmentación HSV. Mientras el modelo sea
+más rápido que la cámara (fake, GPU), los dos modos son iguales. Cuando es más lento (CPU,
+modelos pesados), el modo síncrono no pierde frames pero se atrasa cada vez más: a los 10 s
+responde con más de 1 s de retraso (ver `docs/resultados/benchmark_async/real_cpu1.png`). El
+asíncrono entrega casi los mismos resultados por segundo, pero siempre sobre el frame más
+reciente: descarta los viejos y la latencia se queda en una inferencia y algo más. `--cpu` usa
+`LSC_DEVICE=cpu`, la misma opción que fuerza la CPU en la API.
+
 ## Estructura (cada script lo crea su issue)
 
 | Script | Qué hace | Issue |
@@ -201,7 +237,7 @@ los tres; A y X a lo sumo 10 %) no mejoran cambiando de red: necesitan más dato
 | `train_classifier.py` | Entrena la CNN (MobileNetV3, EfficientNet-B0, ResNet18) con transfer learning | B2, #23 |
 | `evaluate_classifier.py` | Matriz de confusión, métricas por letra, tamaño y latencia | #22, #23 |
 | `evaluate_segmentation.py` | IoU de HSV / K-means / SAM contra máscaras de referencia | A6 |
-| `benchmark_async.py` | FPS de inferencia síncrona contra asíncrona | B4 |
+| `benchmark_async.py` | FPS y latencia de inferencia síncrona contra asíncrona | #12 |
 
 ## Reglas
 

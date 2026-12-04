@@ -18,6 +18,8 @@ class Settings(BaseSettings):
     scene_segmenter: str = "fake"
 
     models_dir: Path = Path("models")
+    # Dónde corren los modelos de PyTorch: "cpu", "cuda" o vacío para elegir solo.
+    device: str | None = None
     # Fotos propias del alfabeto (#19), solo para evaluar.
     captures_dir: Path = Path("data/propias")
     min_confidence: float = 0.25
