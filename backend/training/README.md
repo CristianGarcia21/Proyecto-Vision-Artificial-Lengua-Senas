@@ -84,6 +84,31 @@ arquitectura, letras y tamaño de imagen), `history.csv` y `metrics.json`.
 La lógica reutilizable (modelo, transformaciones, early stopping, checkpoints) está en
 `training/classifier.py`.
 
+## Evaluar un checkpoint (issue #22)
+
+```bash
+python -m training.evaluate_classifier runs/mnv3l_r1_strong/best.pt data/lsc70_split/val
+```
+
+El conjunto es cualquier carpeta con una subcarpeta por letra: `val`, o las fotos propias del
+#19 (pueden traer solo algunas letras). Escribe en `runs/<run>/eval_<conjunto>/`:
+`metrics.json` (accuracy, F1 macro, métricas por letra, matriz y pares más confundidos),
+`per_letter.csv` y `confusion_matrix.png` (color = fracción de la fila, número = conteo).
+El split `test` se usa **una sola vez**, en la evaluación final (#15).
+
+Resultado del modelo actual en validación (1.260 imágenes, 60 por letra):
+
+| Métrica | Valor |
+|---|---|
+| Accuracy | 90,3 % |
+| F1 macro | 0,903 |
+| Letras con menor F1 | U 0,80 · B 0,81 · Y 0,82 · M 0,83 |
+| Pares más confundidos (real → predicha) | Y → U 30 % · M → N 20 % · B → T 18 % · L → F 12 % · X → K 12 % |
+
+Los pares tienen sentido: son señas con una forma general parecida que cambian en un dedo
+(en Y y en U el meñique va extendido; M y N son puños que difieren en cuántos dedos cubren el
+pulgar).
+
 ## Estructura (cada script lo crea su issue)
 
 | Script | Qué hace | Issue |
@@ -91,7 +116,7 @@ La lógica reutilizable (modelo, transformaciones, early stopping, checkpoints) 
 | `prepare_lsc70.py` | Divide LSC70 en train/val/test **por persona** (sin fuga de datos) | B1 |
 | `train_detector.py` | Entrena YOLO para detectar la mano | A2 |
 | `train_classifier.py` | Entrena la CNN (MobileNetV3) con transfer learning | B2 |
-| `evaluate_classifier.py` | Matriz de confusión y métricas por letra | B2 |
+| `evaluate_classifier.py` | Matriz de confusión y métricas por letra | #22 |
 | `evaluate_segmentation.py` | IoU de HSV / K-means / SAM contra máscaras de referencia | A6 |
 | `benchmark_async.py` | FPS de inferencia síncrona contra asíncrona | B4 |
 
