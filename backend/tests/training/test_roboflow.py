@@ -2,7 +2,7 @@ import cv2
 import numpy as np
 import pytest
 
-from training.roboflow import crop_box, label_names, prepare
+from training.roboflow import crop_box, label_names, main, prepare
 
 
 def _image(path, size=(100, 200)):
@@ -63,6 +63,25 @@ def test_prepare_skips_letters_with_movement(tmp_path):
     src = _export(tmp_path / "src", {("train", "g_jpg.rf.aaa"): ["1 0.5 0.5 0.2 0.2"]})
     assert prepare(src, tmp_path / "out") == {}
     assert not (tmp_path / "out" / "train" / "G").exists()
+
+
+def test_prepare_excludes_letters_on_request(tmp_path):
+    # Letras que el dataset hace con otra forma: mejor no usarlas (#45).
+    src = _export(
+        tmp_path / "src",
+        {
+            ("train", "a_jpg.rf.aaa"): ["0 0.5 0.5 0.2 0.2"],
+            ("train", "b_jpg.rf.bbb"): ["2 0.5 0.5 0.2 0.2"],
+        },
+    )
+    assert prepare(src, tmp_path / "out", exclude={"B"}) == {"train": {"A": 1}}
+    assert not (tmp_path / "out" / "train" / "B").exists()
+
+
+def test_main_accepts_exclude_option(tmp_path):
+    src = _export(tmp_path / "src", {("train", "b_jpg.rf.bbb"): ["2 0.5 0.5 0.2 0.2"]})
+    main([str(src), str(tmp_path / "out"), "--exclude", "b"])
+    assert not (tmp_path / "out" / "train" / "B").exists()
 
 
 def test_prepare_drops_copies_of_train_images_from_val_and_test(tmp_path):
