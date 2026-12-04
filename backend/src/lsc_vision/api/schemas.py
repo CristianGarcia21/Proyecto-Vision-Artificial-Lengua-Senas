@@ -72,6 +72,16 @@ class HealthDTO(BaseModel):
     adapters: dict[str, object]
 
 
+class CaptureCountDTO(BaseModel):
+    letter: str
+    count: int
+
+
+class CapturesDTO(BaseModel):
+    person: str
+    letters: dict[str, int]
+
+
 def box_dto(box: BoundingBox) -> BoxDTO:
     return BoxDTO(x1=box.x1, y1=box.y1, x2=box.x2, y2=box.y2)
 

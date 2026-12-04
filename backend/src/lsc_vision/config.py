@@ -18,6 +18,8 @@ class Settings(BaseSettings):
     scene_segmenter: str = "fake"
 
     models_dir: Path = Path("models")
+    # Fotos propias del alfabeto (#19), solo para evaluar.
+    captures_dir: Path = Path("data/propias")
     min_confidence: float = 0.25
     inference_workers: int = 1
     cors_origins: list[str] = ["http://localhost:5173", "http://localhost:8080"]

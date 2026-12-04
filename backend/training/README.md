@@ -96,6 +96,21 @@ El conjunto es cualquier carpeta con una subcarpeta por letra: `val`, o las foto
 `per_letter.csv` y `confusion_matrix.png` (color = fracción de la fila, número = conteo).
 El split `test` se usa **una sola vez**, en la evaluación final (#15).
 
+### Fotos propias (#19)
+
+La app tiene una página para tomarlas: <http://localhost:5173/#/captura> (o `:8080` con Docker),
+también desde **Detalles → Tomar fotos propias**. Pide una seña con su dibujo de referencia
+(ver "Alfabeto de referencia" en el README principal), tomas las fotos con **Espacio** y, al
+llegar a la meta (5, 10 o 20 por letra), pasa sola a la siguiente letra. Cada foto se guarda en
+`backend/data/propias/<persona>/<letra>/` con el mismo recorte que clasifica la app (el marco
+del centro, 60 % del lado menor). Luego:
+
+```bash
+python -m training.evaluate_classifier runs/mnv3l_r1_strong/best.pt data/propias/cristian
+```
+
+Estas fotos son solo para evaluar: nunca se usan para entrenar ni se suben al repo.
+
 Resultado del modelo actual en validación (1.260 imágenes, 60 por letra):
 
 | Métrica | Valor |

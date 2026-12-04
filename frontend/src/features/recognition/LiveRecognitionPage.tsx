@@ -36,7 +36,13 @@ function readingStatus(analysis: FrameAnalysis | null, minConfidence: number): R
 }
 
 /** Vista En vivo "Deletrea" (spec docs/superpowers/specs/2026-12-03-interfaz-design.md). */
-export function LiveRecognitionPage({ onOpenLab }: { onOpenLab: () => void }) {
+export function LiveRecognitionPage({
+  onOpenLab,
+  onOpenCapture,
+}: {
+  onOpenLab: () => void
+  onOpenCapture: () => void
+}) {
   const webcam = useWebcam()
   const speech = useSpeech()
   const [prefs, setPrefs] = usePreferences()
@@ -211,6 +217,7 @@ export function LiveRecognitionPage({ onOpenLab }: { onOpenLab: () => void }) {
         onPrefsChange={setPrefs}
         text={text}
         onOpenLab={onOpenLab}
+        onOpenCapture={onOpenCapture}
       />
     </div>
   )

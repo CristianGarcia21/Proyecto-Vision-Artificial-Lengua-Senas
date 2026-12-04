@@ -1,5 +1,5 @@
 import { config } from '../config'
-import type { FrameAnalysis, Health, SceneSegmentation, SegmentationComparison } from './types'
+import type { CaptureCount, Captures, FrameAnalysis, Health, SceneSegmentation, SegmentationComparison } from './types'
 
 export class ApiError extends Error {
   readonly status: number
@@ -31,4 +31,11 @@ export const api = {
   compareSegmentation: (image: Blob) =>
     postImage<SegmentationComparison>('/api/segmentation/compare', image),
   segmentScene: (image: Blob) => postImage<SceneSegmentation>('/api/scene/segment', image),
+  captures: (person: string) => request<Captures>(`/api/captures/${encodeURIComponent(person)}`),
+  saveCapture: (person: string, letter: string, image: Blob) =>
+    postImage<CaptureCount>(`/api/captures/${encodeURIComponent(person)}/${letter}`, image),
+  deleteLastCapture: (person: string, letter: string) =>
+    request<CaptureCount>(`/api/captures/${encodeURIComponent(person)}/${letter}/last`, {
+      method: 'DELETE',
+    }),
 }

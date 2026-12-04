@@ -57,6 +57,17 @@ export interface SceneSegmentation {
   segments: SceneSegment[]
 }
 
+/** Fotos propias del alfabeto (#19). */
+export interface Captures {
+  person: string
+  letters: Record<string, number>
+}
+
+export interface CaptureCount {
+  letter: string
+  count: number
+}
+
 export interface Health {
   status: string
   version: string

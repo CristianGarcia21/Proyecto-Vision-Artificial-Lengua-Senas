@@ -10,8 +10,11 @@ services:
       LSC_HAND_SEGMENTERS: ${LSC_HAND_SEGMENTERS:-["hsv"]}
       LSC_SCENE_SEGMENTER: ${LSC_SCENE_SEGMENTER:-fake}
       LSC_MODELS_DIR: /app/models
+      LSC_CAPTURES_DIR: /app/data/propias
     volumes:
       - ./backend/models:/app/models:ro
+      # Fotos propias del alfabeto (#19): se guardan en tu disco, no dentro del contenedor.
+      - ./backend/data/propias:/app/data/propias
     ports:
       - "8000:8000"
 
