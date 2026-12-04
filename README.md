@@ -105,3 +105,15 @@ Entrenamiento de modelos: ver [backend/training/README.md](backend/training/READ
 - **LenguaSenasColombiana** (Roboflow Universe): imágenes etiquetadas en formato YOLO.
 
 Los datasets no se suben al repositorio (ver `backend/training/README.md`).
+
+## Alfabeto de referencia
+
+La interfaz muestra un dibujo de cada seña como guía. Los dibujos salen del anexo "Alfabeto
+manual" del *Diccionario Básico de la Lengua de Señas Colombiana* (INSOR y Ministerio de
+Educación Nacional, 2006). Son de uso académico y local: no se suben al repositorio
+(`frontend/public/senas/` está en `.gitignore`). Para generarlos, desde la raíz:
+
+```bash
+pip install numpy opencv-python pymupdf
+python scripts/alfabeto_insor.py   # descarga el PDF y escribe frontend/public/senas/<letra>.png
+```
