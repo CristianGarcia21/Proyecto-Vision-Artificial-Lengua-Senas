@@ -195,6 +195,34 @@ def test_training_cli_end_to_end(tmp_path):
     assert (tmp_path / "models" / "labels.json").exists()
 
 
+def test_training_adds_extra_data_with_a_subset_of_letters(tmp_path):
+    data = make_imagefolder(tmp_path / "data", labels=("A", "B", "C"))
+    extra = make_imagefolder(tmp_path / "extra", labels=("C",), per_class=3)
+    summary = main(
+        [
+            "--data", str(data), "--extra-data", str(extra), "--arch", ARCH, "--epochs", "1",
+            "--batch-size", "4", "--image-size", "32", "--workers", "0",
+            "--runs-dir", str(tmp_path / "runs"), "--run-name", "x", "--no-pretrained",
+        ]
+    )  # fmt: skip
+    assert summary["labels"] == ["A", "B", "C"]
+    assert summary["train_images"] == 3 * 4 + 3
+    assert summary["val_images"] == 3 * 4 + 3
+
+
+def test_training_rejects_extra_data_with_unknown_letters(tmp_path):
+    data = make_imagefolder(tmp_path / "data")
+    extra = make_imagefolder(tmp_path / "extra", labels=("Z",))
+    with pytest.raises(ValueError, match="Z"):
+        main(
+            [
+                "--data", str(data), "--extra-data", str(extra), "--arch", ARCH,
+                "--epochs", "1", "--workers", "0", "--image-size", "32",
+                "--runs-dir", str(tmp_path / "runs"), "--no-pretrained",
+            ]
+        )  # fmt: skip
+
+
 def test_stage2_rejects_checkpoint_with_other_labels(tmp_path):
     data = make_imagefolder(tmp_path / "data")
     model = build_model(ARCH, 3, pretrained=False)
