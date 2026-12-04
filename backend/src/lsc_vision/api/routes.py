@@ -21,6 +21,7 @@ from lsc_vision.api.dependencies import (
 )
 from lsc_vision.container import Container
 from lsc_vision.infrastructure.async_inference import AsyncInferenceRunner, LatestOnlyQueue
+from lsc_vision.infrastructure.captures import InvalidCaptureError
 from lsc_vision.infrastructure.image_codec import InvalidImageError, decode_image
 
 logger = logging.getLogger(__name__)
@@ -68,6 +69,46 @@ async def segment_scene(
     image = await read_image(file)
     segments = await runner.run(container.segment_scene.execute, image)
     return schemas.scene_dto(container.segment_scene.method, segments)
+
+
+@router.get("/api/captures/{person}", response_model=schemas.CapturesDTO)
+async def list_captures(person: str, container: ContainerDep) -> schemas.CapturesDTO:
+    """Cuántas fotos propias (#19) tiene cada letra de esa persona."""
+    try:
+        counts = container.captures.counts(person)
+    except InvalidCaptureError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return schemas.CapturesDTO(person=person, letters=counts)
+
+
+@router.post(
+    "/api/captures/{person}/{letter}",
+    response_model=schemas.CaptureCountDTO,
+    status_code=201,
+)
+async def save_capture(
+    person: str, letter: str, file: ImageFile, container: ContainerDep, runner: RunnerDep
+) -> schemas.CaptureCountDTO:
+    """Guarda una foto en `data/propias/<persona>/<letra>/` (recorte del marco central)."""
+    data = await file.read()
+    try:
+        count = await runner.run(container.captures.save, person, letter, data)
+    except (InvalidCaptureError, InvalidImageError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return schemas.CaptureCountDTO(letter=letter, count=count)
+
+
+@router.delete("/api/captures/{person}/{letter}/last", response_model=schemas.CaptureCountDTO)
+async def delete_last_capture(
+    person: str, letter: str, container: ContainerDep
+) -> schemas.CaptureCountDTO:
+    try:
+        count = container.captures.delete_last(person, letter)
+    except InvalidCaptureError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    return schemas.CaptureCountDTO(letter=letter, count=count)
 
 
 @router.websocket("/ws/recognize")

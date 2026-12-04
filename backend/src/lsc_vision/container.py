@@ -19,6 +19,7 @@ from lsc_vision.application.compare_segmenters import CompareSegmenters
 from lsc_vision.application.segment_scene import SegmentScene
 from lsc_vision.config import Settings
 from lsc_vision.domain.ports import HandDetector, HandSegmenter, LetterClassifier, SceneSegmenter
+from lsc_vision.infrastructure.captures import CaptureStore
 from lsc_vision.infrastructure.detection.center import CenterBoxDetector
 from lsc_vision.infrastructure.fakes import (
     FakeHandDetector,
@@ -71,6 +72,7 @@ class Container:
     analyze_frame: AnalyzeFrame
     compare_segmenters: CompareSegmenters
     segment_scene: SegmentScene
+    captures: CaptureStore
     adapters: dict[str, object]
 
 
@@ -94,6 +96,7 @@ def build_container(settings: Settings) -> Container:
         ),
         compare_segmenters=CompareSegmenters(hand_segmenters, detector=detector),
         segment_scene=SegmentScene(scene_segmenter),
+        captures=CaptureStore(settings.captures_dir),
         adapters={
             "detector": settings.detector,
             "classifier": settings.classifier,

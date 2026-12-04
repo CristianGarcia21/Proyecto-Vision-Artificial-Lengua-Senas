@@ -13,6 +13,7 @@ interface Props {
   onPrefsChange: (patch: Partial<Preferences>) => void
   text: string
   onOpenLab: () => void
+  onOpenCapture: () => void
 }
 
 const SUPPORTED_LETTERS = 'A B C D E F I K L M N O P Q R T U V W X Y'.split(' ')
@@ -29,6 +30,7 @@ export function DetailsSheet({
   onPrefsChange,
   text,
   onOpenLab,
+  onOpenCapture,
 }: Props) {
   const [copied, setCopied] = useState(false)
   const prediction = analysis?.hands[0]?.prediction ?? null
@@ -169,6 +171,9 @@ export function DetailsSheet({
         </span>
         <button type="button" className="link-button" onClick={onOpenLab}>
           Laboratorio de segmentación
+        </button>
+        <button type="button" className="link-button" onClick={onOpenCapture}>
+          Tomar fotos propias
         </button>
       </section>
     </aside>
