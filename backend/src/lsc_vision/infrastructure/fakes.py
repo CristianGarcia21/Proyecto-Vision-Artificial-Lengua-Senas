@@ -51,6 +51,27 @@ class FakeLetterClassifier:
         )
 
 
+class FakeHandSegmenter:
+    """Una elipse inscrita en la caja de la mano (o en el centro si no hay caja).
+
+    Sirve como segundo método en el laboratorio de segmentación (#13) mientras llegan K-means
+    y SAM: así la tabla de IoU y el selector de referencia tienen con qué comparar.
+    """
+
+    name = "fake"
+
+    def segment(self, image: Image, box: BoundingBox | None = None) -> SegmentationMask:
+        height, width = image.shape[:2]
+        if box is None:
+            box = FakeHandDetector().detect(image)[0].box
+        ys, xs = np.ogrid[:height, :width]
+        cx, cy = (box.x1 + box.x2) / 2, (box.y1 + box.y2) / 2
+        rx, ry = max((box.x2 - box.x1) / 2, 1), max((box.y2 - box.y1) / 2, 1)
+        # Centro de cada píxel (+0,5): x2 e y2 son exclusivos, como en el resto de cajas.
+        mask = ((xs + 0.5 - cx) / rx) ** 2 + ((ys + 0.5 - cy) / ry) ** 2 <= 1
+        return SegmentationMask(mask, self.name)
+
+
 class FakeSceneSegmenter:
     """Una 'persona' rectangular en el centro y el resto como fondo."""
 

@@ -28,8 +28,14 @@ function postImage<T>(path: string, image: Blob): Promise<T> {
 export const api = {
   health: () => request<Health>('/api/health'),
   analyze: (image: Blob) => postImage<FrameAnalysis>('/api/analyze', image),
-  compareSegmentation: (image: Blob) =>
-    postImage<SegmentationComparison>('/api/segmentation/compare', image),
+  /** `reference`: método contra el que se mide el IoU; sin él, el backend usa el primero. */
+  compareSegmentation: (image: Blob, reference?: string) =>
+    postImage<SegmentationComparison>(
+      reference
+        ? `/api/segmentation/compare?reference=${encodeURIComponent(reference)}`
+        : '/api/segmentation/compare',
+      image,
+    ),
   segmentScene: (image: Blob) => postImage<SceneSegmentation>('/api/scene/segment', image),
   captures: (person: string) => request<Captures>(`/api/captures/${encodeURIComponent(person)}`),
   saveCapture: (person: string, letter: string, image: Blob) =>
