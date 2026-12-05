@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { FrameAnalysis } from '../../api/types'
 import { useWebcam } from '../camera/useWebcam'
+import { SignGuide } from '../guide/SignGuide'
+import { useGuideRoute } from '../guide/useGuideRoute'
 import { ActionBar } from './ActionBar'
 import { CameraView } from './CameraView'
 import { DetailsSheet } from './DetailsSheet'
+import { BookIcon } from './icons'
 import { appendLetter, appendSpace, deleteLast, insertText, toSentenceCase } from './phrase'
 import { PhraseDisplay, type ReadingStatus } from './PhraseDisplay'
 import { usePreferences, type ViewMode } from './preferences'
@@ -49,13 +52,16 @@ export function LiveRecognitionPage({
   const [wordState, setWordState] = useState(initialWordState)
   const [detailsOpen, setDetailsOpen] = useState(false)
   const [undo, setUndo] = useState<string | null>(null)
+  const guide = useGuideRoute()
+  const guideOpen = guide.route !== null
 
   const wordOptions = { stableFrames: STABLE_FRAMES, minConfidence: prefs.minConfidence }
   const { minConfidence } = prefs
 
   const { analysis, status: socketStatus, fps } = useLiveRecognition(
     webcam.videoRef,
-    webcam.status === 'active',
+    // Con la guía abierta no se reconoce: practicar una seña no debe escribir letras sin verlas.
+    webcam.status === 'active' && !guideOpen,
     { fps: prefs.fps, mirror: prefs.mirrorSent },
     (result) => {
       const prediction = result.hands[0]?.prediction ?? null
@@ -86,6 +92,7 @@ export function LiveRecognitionPage({
   }, [undo])
 
   useEffect(() => {
+    if (guideOpen) return // los atajos son de la frase, no de la guía
     const onKey = (e: KeyboardEvent) => {
       const target = e.target instanceof HTMLElement ? e.target.tagName : ''
       const action = shortcutFor(e.key, target, { ctrl: e.ctrlKey, meta: e.metaKey, alt: e.altKey })
@@ -98,7 +105,7 @@ export function LiveRecognitionPage({
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [edit, speak])
+  }, [edit, speak, guideOpen])
 
   const prediction = analysis?.hands[0]?.prediction ?? null
   const second = prediction?.top_k[1]
@@ -118,107 +125,136 @@ export function LiveRecognitionPage({
     />
   )
 
+  const openGuide = (letter: string | null = null) => {
+    setDetailsOpen(false)
+    guide.open(letter)
+  }
+
   return (
-    <div className={`live live--${mode}`}>
-      <header className="topbar">
-        <h1 className="brand" translate="no">
-          Deletrea
-        </h1>
-        <div className="topbar__actions">
-          <nav className="segmented" aria-label="Modo de vista">
-            {MODES.map((m) => (
-              <button
-                key={m.id}
-                type="button"
-                aria-pressed={mode === m.id}
-                onClick={() => setPrefs({ mode: m.id })}
-              >
-                {m.label}
-              </button>
-            ))}
-          </nav>
-          <button
-            type="button"
-            className="pill"
-            aria-expanded={detailsOpen}
-            onClick={() => setDetailsOpen((open) => !open)}
-          >
-            Detalles
-          </button>
-        </div>
-      </header>
+    <>
+      <div className={`live live--${mode}`} inert={guideOpen}>
+        <header className="topbar">
+          <h1 className="brand" translate="no">
+            Deletrea
+          </h1>
+          <div className="topbar__actions">
+            <nav className="segmented" aria-label="Modo de vista">
+              {MODES.map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  aria-pressed={mode === m.id}
+                  onClick={() => setPrefs({ mode: m.id })}
+                >
+                  {m.label}
+                </button>
+              ))}
+            </nav>
+            <button type="button" className="pill" onClick={() => openGuide()}>
+              <BookIcon size={18} />
+              Alfabeto
+            </button>
+            <button
+              type="button"
+              className="pill"
+              aria-expanded={detailsOpen}
+              onClick={() => setDetailsOpen((open) => !open)}
+            >
+              Detalles
+            </button>
+          </div>
+        </header>
 
-      <main className="live__main">
-        <CameraView
-          webcam={webcam}
-          analysis={analysis}
-          socketStatus={socketStatus}
-          mirrorSent={prefs.mirrorSent}
-          showMask={prefs.showMask}
-          onToggleMirror={() => setPrefs({ mirrorSent: !prefs.mirrorSent })}
-          variant={mode}
-        />
-
-        <section className="live__phrase-column" key={mode} aria-label="Frase">
-          <PhraseDisplay
-            text={text}
-            pending={letterProgress(wordState, wordOptions)}
-            alternative={alternative}
-            status={readingStatus(analysis, minConfidence)}
+        <main className="live__main">
+          <CameraView
+            webcam={webcam}
+            analysis={analysis}
+            socketStatus={socketStatus}
+            mirrorSent={prefs.mirrorSent}
+            showMask={prefs.showMask}
+            onToggleMirror={() => setPrefs({ mirrorSent: !prefs.mirrorSent })}
             variant={mode}
-            onClearAll={clearAll}
           />
 
-          {!camera && (
-            <div className="quick-phrases">
-              <span className="label" id="quick-label">
-                Frases rápidas
-              </span>
-              <ul className="quick-phrases__list" aria-labelledby="quick-label">
-                {QUICK_PHRASES.map((phrase) => (
-                  <li key={phrase}>
-                    <button type="button" className="pill" onClick={() => edit((t) => insertText(t, phrase))}>
-                      {phrase}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
+          <section className="live__phrase-column" key={mode} aria-label="Frase">
+            <PhraseDisplay
+              text={text}
+              pending={letterProgress(wordState, wordOptions)}
+              alternative={alternative}
+              status={readingStatus(analysis, minConfidence)}
+              variant={mode}
+              onClearAll={clearAll}
+              onHowTo={(letter) => openGuide(letter)}
+            />
 
-          {camera && actionBar}
-        </section>
-      </main>
+            {!camera && (
+              <div className="quick-phrases">
+                <span className="label" id="quick-label">
+                  Frases rápidas
+                </span>
+                <ul className="quick-phrases__list" aria-labelledby="quick-label">
+                  {QUICK_PHRASES.map((phrase) => (
+                    <li key={phrase}>
+                      <button type="button" className="pill" onClick={() => edit((t) => insertText(t, phrase))}>
+                        {phrase}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
 
-      {!camera && actionBar}
+            {camera && actionBar}
+          </section>
+        </main>
 
-      {undo !== null && (
-        <div className="toast" role="status">
-          Frase borrada
-          <button
-            type="button"
-            className="pill"
-            onClick={() => {
-              edit(() => undo)
-              setUndo(null)
-            }}
-          >
-            Deshacer
-          </button>
-        </div>
+        {!camera && actionBar}
+
+        {undo !== null && (
+          <div className="toast" role="status">
+            Frase borrada
+            <button
+              type="button"
+              className="pill"
+              onClick={() => {
+                edit(() => undo)
+                setUndo(null)
+              }}
+            >
+              Deshacer
+            </button>
+          </div>
+        )}
+
+        <DetailsSheet
+          open={detailsOpen}
+          onClose={() => setDetailsOpen(false)}
+          analysis={analysis}
+          receivedFps={fps}
+          prefs={prefs}
+          onPrefsChange={setPrefs}
+          text={text}
+          onOpenLab={onOpenLab}
+          onOpenCapture={onOpenCapture}
+          onOpenGuide={openGuide}
+        />
+      </div>
+
+      {guide.route && (
+        <SignGuide
+          letter={guide.route.letter}
+          onSelect={guide.select}
+          onClose={guide.close}
+          onWriteLetter={(letter) => {
+            edit((t) => appendLetter(t, letter))
+            guide.close()
+          }}
+          onPractice={() => {
+            setPrefs({ mode: 'board' })
+            guide.close()
+          }}
+        />
       )}
-
-      <DetailsSheet
-        open={detailsOpen}
-        onClose={() => setDetailsOpen(false)}
-        analysis={analysis}
-        receivedFps={fps}
-        prefs={prefs}
-        onPrefsChange={setPrefs}
-        text={text}
-        onOpenLab={onOpenLab}
-        onOpenCapture={onOpenCapture}
-      />
-    </div>
+    </>
   )
 }

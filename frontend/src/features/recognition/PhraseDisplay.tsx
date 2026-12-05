@@ -10,6 +10,8 @@ interface Props {
   status: ReadingStatus
   variant: 'board' | 'camera'
   onClearAll: () => void
+  /** Abre la guía en la seña de la letra que se está leyendo. */
+  onHowTo: (letter: string) => void
 }
 
 type Arrival = 'commit' | 'insert' | null
@@ -18,7 +20,7 @@ type Arrival = 'commit' | 'insert' | null
  * La frase en tipo oración, con la letra que se está sosteniendo llenándose al final (spec §7).
  * El texto recién agregado se envuelve en un <span> con la animación que le corresponde.
  */
-export function PhraseDisplay({ text, pending, alternative, status, variant, onClearAll }: Props) {
+export function PhraseDisplay({ text, pending, alternative, status, variant, onClearAll, onHowTo }: Props) {
   // Estado derivado de los cambios del texto (patrón de React para comparar con el render previo).
   const [track, setTrack] = useState({ prev: text, freshFrom: text.length, arrival: null as Arrival, key: 0 })
   if (track.prev !== text) {
@@ -100,7 +102,7 @@ export function PhraseDisplay({ text, pending, alternative, status, variant, onC
         )}
       </p>
 
-      {!camera && <CandidateLine pending={pending} alternative={alternative} status={status} />}
+      {!camera && <CandidateLine pending={pending} alternative={alternative} status={status} onHowTo={onHowTo} />}
     </div>
   )
 }
@@ -109,7 +111,8 @@ function CandidateLine({
   pending,
   alternative,
   status,
-}: Pick<Props, 'pending' | 'alternative' | 'status'>) {
+  onHowTo,
+}: Pick<Props, 'pending' | 'alternative' | 'status' | 'onHowTo'>) {
   if (status === 'no-hand') return <p className="candidate-line">Pon la mano dentro del marco</p>
   if (status === 'low-confidence') return <p className="candidate-line">No reconozco la seña</p>
   if (!pending) {
@@ -124,6 +127,9 @@ function CandidateLine({
           · también podría ser <strong>{alternative}</strong>
         </span>
       )}
+      <button type="button" className="link-button link-button--accent" onClick={() => onHowTo(pending.letter)}>
+        ¿Cómo se hace?
+      </button>
     </p>
   )
 }

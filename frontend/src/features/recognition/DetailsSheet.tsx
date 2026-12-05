@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FrameAnalysis } from '../../api/types'
+import { ALPHABET, isMotion } from '../guide/guide'
 import { CloseIcon } from './icons'
 import { toSentenceCase } from './phrase'
 import type { Preferences } from './preferences'
@@ -14,9 +15,8 @@ interface Props {
   text: string
   onOpenLab: () => void
   onOpenCapture: () => void
+  onOpenGuide: (letter?: string | null) => void
 }
-
-const SUPPORTED_LETTERS = 'A B C D E F I K L M N O P Q R T U V W X Y'.split(' ')
 
 const percent = (value: number) => `${Math.round(value * 100)} %`
 
@@ -31,6 +31,7 @@ export function DetailsSheet({
   text,
   onOpenLab,
   onOpenCapture,
+  onOpenGuide,
 }: Props) {
   const [copied, setCopied] = useState(false)
   const prediction = analysis?.hands[0]?.prediction ?? null
@@ -152,14 +153,32 @@ export function DetailsSheet({
         </label>
       </section>
 
-      <section className="sheet__section" aria-labelledby="det-guia">
-        <h3 id="det-guia">Guía de letras</h3>
-        <ul className="letter-grid" aria-label="Letras que reconoce el modelo">
-          {SUPPORTED_LETTERS.map((letter) => (
-            <li key={letter}>{letter}</li>
+      <section className="sheet__section" aria-labelledby="det-alfabeto">
+        <div className="sheet__row">
+          <h3 id="det-alfabeto">Alfabeto</h3>
+          <button type="button" className="link-button link-button--accent" onClick={() => onOpenGuide()}>
+            Ver todas las señas
+          </button>
+        </div>
+        <p className="note">Toca una letra para ver cómo se hace.</p>
+        <ul className="letter-grid" aria-label="Letras del alfabeto">
+          {ALPHABET.map((letter) => (
+            <li key={letter}>
+              <button
+                type="button"
+                data-motion={isMotion(letter)}
+                aria-label={`Seña de la letra ${letter}${isMotion(letter) ? ', con movimiento' : ''}`}
+                onClick={() => onOpenGuide(letter)}
+              >
+                {letter}
+              </button>
+            </li>
           ))}
         </ul>
-        <p className="note">G, H, J, Ñ, S y Z tienen movimiento: escríbelas con los botones de abajo.</p>
+        <p className="note letter-grid__legend">
+          <span className="letter-grid__swatch" aria-hidden="true" />
+          Con movimiento: la cámara no la lee, usa los botones.
+        </p>
       </section>
 
       <section className="sheet__section">
