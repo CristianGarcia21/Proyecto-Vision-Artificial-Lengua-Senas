@@ -65,3 +65,38 @@ export function CameraIcon(props: IconProps) {
     </Svg>
   )
 }
+
+export function BookIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5z" />
+      <path d="M20 5.5A1.5 1.5 0 0 0 18.5 4H13v16h5.5a1.5 1.5 0 0 0 1.5-1.5z" />
+    </Svg>
+  )
+}
+
+export function BackIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M15 6l-6 6 6 6" />
+    </Svg>
+  )
+}
+
+export function SearchIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <circle cx="11" cy="11" r="6.5" />
+      <path d="M16 16l4 4" />
+    </Svg>
+  )
+}
+
+/** Flecha de las letras con movimiento. */
+export function MotionIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M5 12h12M13 7l5 5-5 5" />
+    </Svg>
+  )
+}
