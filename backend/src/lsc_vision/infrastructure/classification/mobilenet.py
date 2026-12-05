@@ -70,7 +70,7 @@ class MobileNetLetterClassifier:
             raise ValueError("Se necesita al menos una letra")
         self._labels = list(labels)
         self._top_k = max(1, min(top_k, len(self._labels)))
-        self._device = torch.device(device) if device is not None else _default_device()
+        self._device = torch.device(device) if device else _default_device()
         model = _build_network(arch, len(self._labels))
         if state_dict is not None:
             model.load_state_dict(state_dict)
@@ -82,6 +82,10 @@ class MobileNetLetterClassifier:
                 transforms.Normalize(IMAGENET_MEAN, IMAGENET_STD),
             ]
         )
+
+    @property
+    def device(self) -> torch.device:
+        return self._device
 
     @classmethod
     def from_models_dir(
