@@ -23,6 +23,7 @@ from lsc_vision.infrastructure.captures import CaptureStore
 from lsc_vision.infrastructure.detection.center import CenterBoxDetector
 from lsc_vision.infrastructure.fakes import (
     FakeHandDetector,
+    FakeHandSegmenter,
     FakeLetterClassifier,
     FakeSceneSegmenter,
 )
@@ -52,6 +53,8 @@ CLASSIFIERS: dict[str, Factory[LetterClassifier]] = {
 }
 HAND_SEGMENTERS: dict[str, Factory[HandSegmenter]] = {
     "hsv": lambda s: HsvSkinSegmenter(),
+    # Elipse en la caja de la mano: segundo método para comparar en el laboratorio (#13).
+    "fake": lambda s: FakeHandSegmenter(),
 }
 SCENE_SEGMENTERS: dict[str, Factory[SceneSegmenter]] = {
     "fake": lambda s: FakeSceneSegmenter(),

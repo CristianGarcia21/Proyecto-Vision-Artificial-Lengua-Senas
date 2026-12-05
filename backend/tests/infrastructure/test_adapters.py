@@ -10,6 +10,7 @@ from lsc_vision.domain.ports import HandDetector, HandSegmenter, LetterClassifie
 from lsc_vision.infrastructure.async_inference import AsyncInferenceRunner, LatestOnlyQueue
 from lsc_vision.infrastructure.fakes import (
     FakeHandDetector,
+    FakeHandSegmenter,
     FakeLetterClassifier,
     FakeSceneSegmenter,
 )
@@ -21,6 +22,23 @@ def test_fakes_satisfy_ports():
     assert isinstance(FakeLetterClassifier(), LetterClassifier)
     assert isinstance(HsvSkinSegmenter(), HandSegmenter)
     assert isinstance(FakeSceneSegmenter(), SceneSegmenter)
+    assert isinstance(FakeHandSegmenter(), HandSegmenter)
+
+
+def test_fake_hand_segmenter_fills_an_ellipse_inside_the_box(image):
+    # Segundo método para el laboratorio (#13) mientras llegan K-means y SAM.
+    mask = FakeHandSegmenter().segment(image, BoundingBox(20, 10, 100, 110))
+    assert mask.method == "fake"
+    assert mask.data[60, 60]  # centro de la caja
+    assert not mask.data[10, 20]  # esquina de la caja: fuera de la elipse
+    assert not mask.data[:, 100:].any()
+
+
+def test_fake_hand_segmenter_without_box_uses_the_center(image):
+    mask = FakeHandSegmenter().segment(image)
+    height, width = image.shape[:2]
+    assert mask.data[height // 2, width // 2]
+    assert not mask.data[0, 0]
 
 
 def test_hsv_finds_skin_patch(image):

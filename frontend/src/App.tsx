@@ -29,19 +29,7 @@ export default function App() {
 
   if (view === 'capture') return <CapturePage onBack={backToLive} />
 
-  if (view === 'lab') {
-    return (
-      <>
-        <header className="topbar">
-          <h1 className="brand">Laboratorio de segmentación</h1>
-          <button type="button" className="pill" onClick={() => setView('live')}>
-            Volver a Deletrea
-          </button>
-        </header>
-        <SegmentationLabPage />
-      </>
-    )
-  }
+  if (view === 'lab') return <SegmentationLabPage onBack={() => setView('live')} />
 
   return <LiveRecognitionPage onOpenLab={() => setView('lab')} onOpenCapture={openCapture} />
 }
