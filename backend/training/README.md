@@ -34,6 +34,27 @@ Se excluyen G, H, J, Ñ, S y Z porque tienen movimiento: su diferencia media ent
 consecutivos (15 a 36) está muy por encima del resto (6 a 11), y en la inspección visual la
 mano cambia de forma o se desplaza. Ver `training/lsc70.py`.
 
+## Dataset del detector de la mano (issue #1)
+
+Se usa [lenguaje de señas Colombia](https://universe.roboflow.com/alejo071526/lenguaje-de-senas-colombia)
+v1 (alejo071526, **CC BY 4.0**): fotos reales de varias personas con una caja por mano y una
+clase por letra (25 clases). Para el detector todas pasan a la clase `mano`. Con la API key
+gratuita de Roboflow en el `.env` de la raíz (`ROBOFLOW_API_KEY=...`):
+
+```bash
+python -m training.download_roboflow                                   # data/roboflow/alejo_v1
+python -m training.prepare_detector data/roboflow/alejo_v1 data/roboflow_lsc
+```
+
+| Partición | Imágenes (una mano cada una) | Copias de train descartadas |
+|---|---:|---:|
+| train | 755 | 0 |
+| valid | 204 | 12 |
+| test | 99 | 8 |
+
+El dataset *LenguaSenasColombiana* (senassist), la primera opción del plan, se descartó (#45):
+son imágenes de internet (dibujos e íconos) y su licencia figura como privada.
+
 ## Entrenar el clasificador (issues #20, #21)
 
 Etapa 1, backbone congelado (solo se entrena la capa final):
@@ -255,6 +276,8 @@ modelo tan pequeño la GPU de Apple no le ayuda (salió más lenta que la CPU).
 |---|---|---|
 | `prepare_lsc70.py` | Divide LSC70 en train/val/test **por persona** (sin fuga de datos) | B1 |
 | `roboflow.py` | Recorta la mano de un export YOLO de Roboflow, por letra | #43 |
+| `download_roboflow.py` | Descarga un export YOLO de Roboflow | #1 |
+| `prepare_detector.py` | Re-mapea el export a la clase única `mano` | #1 |
 | `train_detector.py` | Entrena YOLO para detectar la mano | A2 |
 | `train_classifier.py` | Entrena la CNN (MobileNetV3, EfficientNet-B0, ResNet18) con transfer learning | B2, #23 |
 | `evaluate_classifier.py` | Matriz de confusión, métricas por letra, tamaño y latencia | #22, #23 |
