@@ -28,3 +28,13 @@ describe('shortcutFor', () => {
     expect(shortcutFor('s', 'BODY', { ...none, ctrl: true })).toBeNull()
   })
 })
+
+describe('atajo de «¿Cómo era?»', () => {
+  it('la barra inclinada abre la consulta de una seña', () => {
+    expect(shortcutFor('/', 'BODY', none)).toEqual({ kind: 'lookup' })
+  })
+
+  it('no se dispara mientras se escribe en un campo', () => {
+    expect(shortcutFor('/', 'INPUT', none)).toBeNull()
+  })
+})

@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { FrameAnalysis } from '../../api/types'
 import { useWebcam } from '../camera/useWebcam'
 import { SignGuide } from '../guide/SignGuide'
+import { SignLookup, SignLookupPopover } from '../guide/SignLookup'
 import { useGuideRoute } from '../guide/useGuideRoute'
 import { ActionBar } from './ActionBar'
 import { CameraView } from './CameraView'
@@ -54,6 +55,9 @@ export function LiveRecognitionPage({
   const [undo, setUndo] = useState<string | null>(null)
   const guide = useGuideRoute()
   const guideOpen = guide.route !== null
+  // «¿Cómo era?» (#61): en Pizarra el campo está siempre visible; en Cámara vive en un panel.
+  const [lookupOpen, setLookupOpen] = useState(false)
+  const lookupInputRef = useRef<HTMLInputElement>(null)
 
   const wordOptions = { stableFrames: STABLE_FRAMES, minConfidence: prefs.minConfidence }
   const { minConfidence } = prefs
@@ -101,11 +105,14 @@ export function LiveRecognitionPage({
       if (action.kind === 'space') edit(appendSpace)
       else if (action.kind === 'delete') edit(deleteLast)
       else if (action.kind === 'speak') speak()
-      else edit((t) => appendLetter(t, action.letter))
+      else if (action.kind === 'lookup') {
+        if (prefs.mode === 'camera') setLookupOpen(true)
+        else lookupInputRef.current?.focus()
+      } else edit((t) => appendLetter(t, action.letter))
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [edit, speak, guideOpen])
+  }, [edit, speak, guideOpen, prefs.mode])
 
   const prediction = analysis?.hands[0]?.prediction ?? null
   const second = prediction?.top_k[1]
@@ -127,6 +134,7 @@ export function LiveRecognitionPage({
 
   const openGuide = (letter: string | null = null) => {
     setDetailsOpen(false)
+    setLookupOpen(false)
     guide.open(letter)
   }
 
@@ -177,6 +185,10 @@ export function LiveRecognitionPage({
           />
 
           <section className="live__phrase-column" key={mode} aria-label="Frase">
+            {camera && (
+              <SignLookupPopover open={lookupOpen} onOpenChange={setLookupOpen} onOpenGuide={openGuide} />
+            )}
+
             <PhraseDisplay
               text={text}
               pending={letterProgress(wordState, wordOptions)}
@@ -203,6 +215,8 @@ export function LiveRecognitionPage({
                 </ul>
               </div>
             )}
+
+            {!camera && <SignLookup variant="inline" inputRef={lookupInputRef} onOpenGuide={openGuide} />}
 
             {camera && actionBar}
           </section>

@@ -8,6 +8,7 @@ export type ShortcutAction =
   | { kind: 'delete' }
   | { kind: 'speak' }
   | { kind: 'letter'; letter: string }
+  | { kind: 'lookup' }
 
 const IGNORED_TARGETS = new Set(['INPUT', 'TEXTAREA', 'SELECT', 'BUTTON'])
 
@@ -20,6 +21,7 @@ export function shortcutFor(
   if (key === ' ') return { kind: 'space' }
   if (key === 'Backspace') return { kind: 'delete' }
   if (key === 'Enter') return { kind: 'speak' }
+  if (key === '/') return { kind: 'lookup' } // «¿Cómo era?» (#61)
   const letter = key.toLocaleUpperCase('es')
   if ((MOTION_LETTERS as readonly string[]).includes(letter)) return { kind: 'letter', letter }
   return null

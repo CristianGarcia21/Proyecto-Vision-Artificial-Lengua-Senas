@@ -49,3 +49,16 @@ export function searchLetters(query: string, filter: GuideFilter): string[] {
   const q = normalizeLetter(query)
   return q ? byFilter.filter((letter) => letter === q) : byFilter
 }
+
+export type LookupResult =
+  | { status: 'empty' }
+  | { status: 'found'; letter: string }
+  | { status: 'none'; query: string }
+
+/** «¿Cómo era?» (#61): la letra que se escribió, sin tildes y distinguiendo la Ñ. */
+export function lookupLetter(query: string): LookupResult {
+  const q = query.trim()
+  if (!q) return { status: 'empty' }
+  const [letter] = searchLetters(q, 'all')
+  return letter ? { status: 'found', letter } : { status: 'none', query: q }
+}
