@@ -1,0 +1,28 @@
+{
+  "config": {
+    "data": "data/roboflow_lsc/data.yaml",
+    "model": "yolo11n.pt",
+    "epochs": "60",
+    "imgsz": "640",
+    "batch": "8",
+    "patience": "20",
+    "seed": "42",
+    "device": "mps",
+    "workers": "4",
+    "run_name": "yolo11n_mano",
+    "runs_dir": "runs/detector",
+    "models_dir": "models"
+  },
+  "val": {
+    "precision": 0.9939,
+    "recall": 0.9755,
+    "mAP50": 0.988,
+    "mAP50_95": 0.7632
+  },
+  "test": {
+    "precision": 0.9822,
+    "recall": 1.0,
+    "mAP50": 0.9995,
+    "mAP50_95": 0.7313
+  }
+}
