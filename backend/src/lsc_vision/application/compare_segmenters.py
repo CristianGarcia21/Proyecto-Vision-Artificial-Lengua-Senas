@@ -40,7 +40,8 @@ class CompareSegmenters:
         box = self._best_box(image)
         masks = {s.name: s.segment(image, box) for s in self._segmenters}
 
-        reference = reference or self._segmenters[0].name
+        # SAM es la referencia por defecto si está configurado (#6); si no, el primero.
+        reference = reference or ("sam" if "sam" in masks else self._segmenters[0].name)
         if reference not in masks:
             raise ValueError(f"Referencia desconocida: {reference}. Opciones: {self.available}")
 
