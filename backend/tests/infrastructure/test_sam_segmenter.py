@@ -16,8 +16,8 @@ class StubSam:
         self._masks = masks
         self.prompt: list | None = None
 
-    def predict(self, image, bboxes, **options):
-        self.prompt = bboxes
+    def predict(self, image, bboxes, points, labels, **options):
+        self.prompt, self.points, self.labels = bboxes, points, labels
         masks = None if self._masks is None else SimpleNamespace(data=self._masks)
         return [SimpleNamespace(masks=masks)]
 
@@ -29,6 +29,7 @@ def test_uses_the_box_as_prompt_and_stays_inside_it(image):
 
     assert isinstance(segmenter, HandSegmenter)
     assert model.prompt == [[10, 20, 50, 80]]
+    assert (model.points, model.labels) == ([[[30, 50]]], [[1]])
     assert mask.method == "sam"
     assert mask.data.sum() == 40 * 60
 
@@ -39,6 +40,16 @@ def test_without_box_prompts_the_center_square(image):
     assert model.prompt == [[44, 24, 116, 96]]
     assert mask.data.shape == (120, 160)
     assert mask.data.sum() == 72 * 72
+
+
+def test_drops_loose_specks(image):
+    masks = np.zeros((1, 120, 160))
+    masks[0, 40:80, 60:100] = 1
+    masks[0, 2:4, 2:4] = 1
+    assert (
+        SamHandSegmenter(StubSam(masks)).segment(image, BoundingBox(0, 0, 160, 120)).data.sum()
+        == 1600
+    )
 
 
 def test_no_result_gives_an_empty_mask(image):

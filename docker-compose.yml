@@ -9,6 +9,8 @@ services:
       LSC_CLASSIFIER: ${LSC_CLASSIFIER:-fake}
       LSC_HAND_SEGMENTERS: ${LSC_HAND_SEGMENTERS:-["hsv"]}
       LSC_KMEANS_K: ${LSC_KMEANS_K:-3}
+      LSC_HSV_LOWER: ${LSC_HSV_LOWER:-[175,50,60]}
+      LSC_HSV_UPPER: ${LSC_HSV_UPPER:-[16,240,255]}
       LSC_SCENE_SEGMENTER: ${LSC_SCENE_SEGMENTER:-fake}
       LSC_MODELS_DIR: /app/models
       LSC_CAPTURES_DIR: /app/data/propias

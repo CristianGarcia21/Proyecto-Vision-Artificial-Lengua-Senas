@@ -1,0 +1,4 @@
+metodo,imagenes,iou_medio,desviacion,mediana
+hsv,204,0.75,0.213,0.806
+kmeans,204,0.593,0.222,0.605
+kmeans_gray,204,0.467,0.218,0.443
