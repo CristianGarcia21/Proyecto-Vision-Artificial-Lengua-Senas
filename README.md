@@ -40,7 +40,7 @@ El contenedor monta `backend/models/` en solo lectura, así que los pesos deben 
 de arrancar:
 
 ```bash
-gh release download models-v2 --dir backend/models --clobber  # detector y clasificador
+gh release download models-v3 --dir backend/models --clobber  # detector y clasificador
 base=https://github.com/ultralytics/assets/releases/download/v8.4.0
 curl -L -o backend/models/mobile_sam.pt $base/mobile_sam.pt          # si usas sam
 curl -L -o backend/models/yolo11n-seg.pt $base/yolo11n-seg.pt        # si usas yolo-seg
@@ -88,7 +88,7 @@ LSC_DETECTOR=center LSC_CLASSIFIER=mobilenet uvicorn lsc_vision.api.main:app --r
 la interfaz). Con el detector YOLO entrenado no hace falta el marco:
 
 ```bash
-gh release download models-v2 --dir models --clobber
+gh release download models-v3 --dir models --clobber
 LSC_DETECTOR=yolo LSC_CLASSIFIER=mobilenet uvicorn lsc_vision.api.main:app --reload
 ```
 

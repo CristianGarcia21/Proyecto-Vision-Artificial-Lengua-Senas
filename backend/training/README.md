@@ -81,11 +81,11 @@ evaluación con personas nuevas (#15).
 ![curvas de entrenamiento](../../docs/resultados/detector/results.png)
 ![curva precisión-recall](../../docs/resultados/detector/BoxPR_curve.png)
 
-Los pesos están en el release `models-v2`, reentrenados con fotos propias (#59). Los de esta
+Los pesos están en el release `models-v3` (detector del #59, clasificador del #65). Los de esta
 tabla, sin fotos propias, siguen en `models-v1`:
 
 ```bash
-gh release download models-v2 --dir models --clobber
+gh release download models-v3 --dir models --clobber
 ```
 
 ## Entrenar el clasificador (issues #20, #21)
