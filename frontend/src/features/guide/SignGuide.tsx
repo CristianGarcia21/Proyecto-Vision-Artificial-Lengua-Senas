@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { BackIcon, MotionIcon, SearchIcon } from '../recognition/icons'
-import { ALPHABET, MOTION_LETTERS, isMotion, searchLetters, signImageUrl, type GuideFilter } from './guide'
+import { ALPHABET, MOTION_LETTERS, isMotion, searchLetters, type GuideFilter } from './guide'
+import { SignImage } from './SignImage'
 
 interface Props {
   /** Letra abierta en el detalle (viene de la dirección `#/alfabeto/<letra>`). */
@@ -215,34 +216,5 @@ function LetterDetail({
         </div>
       </div>
     </section>
-  )
-}
-
-/** El dibujo del INSOR; si no se generó (no está en el repo), muestra la letra y cómo generarlo. */
-function SignImage({ letter, alt, lazy = false }: { letter: string; alt: string; lazy?: boolean }) {
-  const [failed, setFailed] = useState(false)
-  if (failed) {
-    return (
-      <span className="sign-missing" role={alt ? 'img' : undefined} aria-label={alt || undefined}>
-        <span className="sign-missing__letter" aria-hidden="true">
-          {letter}
-        </span>
-        {alt && (
-          <span className="sign-missing__hint">
-            Falta el dibujo. Genéralo con <code translate="no">python scripts/alfabeto_insor.py</code>.
-          </span>
-        )}
-      </span>
-    )
-  }
-  return (
-    <img
-      src={signImageUrl(letter)}
-      alt={alt}
-      width={400}
-      height={400}
-      loading={lazy ? 'lazy' : undefined}
-      onError={() => setFailed(true)}
-    />
   )
 }

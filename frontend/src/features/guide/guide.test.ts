@@ -6,6 +6,7 @@ import {
   isMotion,
   letterFromSlug,
   letterSlug,
+  lookupLetter,
   parseGuideHash,
   searchLetters,
   signImageUrl,
@@ -83,5 +84,23 @@ describe('searchLetters', () => {
   it('no encuentra nada con texto que no es una letra', () => {
     expect(searchLetters('7', 'all')).toEqual([])
     expect(searchLetters('hola', 'all')).toEqual([])
+  })
+})
+
+describe('lookupLetter', () => {
+  it('sin texto queda vacío', () => {
+    expect(lookupLetter('')).toEqual({ status: 'empty' })
+    expect(lookupLetter('  ')).toEqual({ status: 'empty' })
+  })
+
+  it('encuentra la letra sin importar mayúsculas, tildes ni la Ñ', () => {
+    expect(lookupLetter('l')).toEqual({ status: 'found', letter: 'L' })
+    expect(lookupLetter('ñ')).toEqual({ status: 'found', letter: 'Ñ' })
+    expect(lookupLetter('á')).toEqual({ status: 'found', letter: 'A' })
+  })
+
+  it('avisa cuando no es una letra', () => {
+    expect(lookupLetter('7')).toEqual({ status: 'none', query: '7' })
+    expect(lookupLetter(' 7 ')).toEqual({ status: 'none', query: '7' })
   })
 })
