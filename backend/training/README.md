@@ -227,6 +227,28 @@ asíncrono entrega casi los mismos resultados por segundo, pero siempre sobre el
 reciente: descarta los viejos y la latencia se queda en una inferencia y algo más. `--cpu` usa
 `LSC_DEVICE=cpu`, la misma opción que fuerza la CPU en la API.
 
+## Segmentación de la escena: instancias contra panóptica (issues #7, #26, #27)
+
+`yolo-seg` (`yolo11n-seg.pt`, solo `person`) y `mask2former`
+(`mask2former-swin-tiny-coco-panoptic`) cumplen el puerto `SceneSegmenter`.
+
+```bash
+python -m training.benchmark_scene foto1.jpg foto2.jpg --devices cpu mps   # o cuda
+```
+
+Medido en un Mac con chip M4 (GPU = MPS), sobre las fotos de ejemplo `bus.jpg` y `zidane.jpg`
+de Ultralytics, 3 repeticiones sin contar el calentamiento:
+
+| Método | CPU | GPU (MPS) | Qué devuelve |
+|---|---:|---:|---|
+| `yolo-seg` | 30 ms | 80 ms | Solo personas, cada una como instancia |
+| `mask2former` | 311 ms | 159 ms | Personas y demás *things*, más *stuff* (edificio, árbol, pavimento) |
+
+En las dos fotos ambos separan las mismas personas principales. Mask2Former además describe el
+resto de la escena, a cambio de ser unas 10 veces más lento en CPU: **se usa solo en el
+laboratorio**, no en la vista en vivo. `yolo-seg` sí es bastante rápido para video; con un
+modelo tan pequeño la GPU de Apple no le ayuda (salió más lenta que la CPU).
+
 ## Estructura (cada script lo crea su issue)
 
 | Script | Qué hace | Issue |
@@ -237,6 +259,7 @@ reciente: descarta los viejos y la latencia se queda en una inferencia y algo m�
 | `train_classifier.py` | Entrena la CNN (MobileNetV3, EfficientNet-B0, ResNet18) con transfer learning | B2, #23 |
 | `evaluate_classifier.py` | Matriz de confusión, métricas por letra, tamaño y latencia | #22, #23 |
 | `evaluate_segmentation.py` | IoU de HSV / K-means / SAM contra máscaras de referencia | A6 |
+| `benchmark_scene.py` | Tiempo y resultado de YOLO-seg y Mask2Former | #7 |
 | `benchmark_async.py` | FPS y latencia de inferencia síncrona contra asíncrona | #12 |
 
 ## Reglas

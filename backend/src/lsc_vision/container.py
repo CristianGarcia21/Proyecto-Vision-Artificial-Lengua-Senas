@@ -57,6 +57,20 @@ def _sam_segmenter(settings: Settings) -> HandSegmenter:
     return SamHandSegmenter.from_models_dir(settings.models_dir, device=settings.device)
 
 
+def _yolo_seg_scene(settings: Settings) -> SceneSegmenter:
+    from lsc_vision.infrastructure.segmentation.yolo_scene import YoloSegSceneSegmenter
+
+    return YoloSegSceneSegmenter.from_models_dir(
+        settings.models_dir, confidence=settings.min_confidence, device=settings.device
+    )
+
+
+def _mask2former_scene(settings: Settings) -> SceneSegmenter:
+    from lsc_vision.infrastructure.segmentation.mask2former import Mask2FormerSceneSegmenter
+
+    return Mask2FormerSceneSegmenter.from_pretrained(device=settings.device)
+
+
 DETECTORS: dict[str, Factory[HandDetector]] = {
     "fake": lambda s: FakeHandDetector(),
     # Sin pesos de YOLO: la mano va en el marco del centro.
@@ -77,6 +91,8 @@ HAND_SEGMENTERS: dict[str, Factory[HandSegmenter]] = {
 }
 SCENE_SEGMENTERS: dict[str, Factory[SceneSegmenter]] = {
     "fake": lambda s: FakeSceneSegmenter(),
+    "yolo-seg": _yolo_seg_scene,
+    "mask2former": _mask2former_scene,
 }
 
 

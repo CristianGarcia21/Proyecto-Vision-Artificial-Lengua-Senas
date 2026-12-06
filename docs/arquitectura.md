@@ -40,7 +40,7 @@ api/  ──►  application/  ──►  domain/  ◄──  infrastructure/
 | `HandDetector` | Localizar manos en la imagen | `fake`, `center`, `yolo` |
 | `LetterClassifier` | Letra a partir del recorte de la mano | `fake`, MobileNetV3 (issue) |
 | `HandSegmenter` | Máscara de la mano | `hsv`, `kmeans`, `kmeans_gray`, `sam`, SAM (issue) |
-| `SceneSegmenter` | Instancias / panóptica de la escena | `fake`, YOLO-seg, Mask2Former (issues) |
+| `SceneSegmenter` | Instancias / panóptica de la escena | `fake`, `yolo-seg`, `mask2former` |
 
 ### Casos de uso (`application/`)
 
