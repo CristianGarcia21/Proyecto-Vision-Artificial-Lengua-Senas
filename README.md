@@ -34,6 +34,32 @@ docker compose up --build
 Sin modelos entrenados, el backend usa **adaptadores falsos** (`fake`): toda la aplicación
 funciona desde el primer día y cada adaptador real se activa por variable de entorno.
 
+### Con los modelos reales
+
+El contenedor monta `backend/models/` en solo lectura, así que los pesos deben estar ahí antes
+de arrancar:
+
+```bash
+gh release download models-v1 --dir backend/models     # hand_detector.pt
+base=https://github.com/ultralytics/assets/releases/download/v8.4.0
+curl -L -o backend/models/mobile_sam.pt $base/mobile_sam.pt          # si usas sam
+curl -L -o backend/models/yolo11n-seg.pt $base/yolo11n-seg.pt        # si usas yolo-seg
+```
+
+En `.env`:
+
+```bash
+WITH_ML=true
+LSC_DETECTOR=yolo
+LSC_CLASSIFIER=mobilenet        # necesita letter_classifier.pt y labels.json (aún sin publicar)
+LSC_HAND_SEGMENTERS=["hsv","kmeans","sam"]
+LSC_SCENE_SEGMENTER=yolo-seg
+```
+
+Luego `docker compose up --build` (la imagen del backend pesa unos 2,9 GB). En vivo se usa el
+primer segmentador de la lista. `mask2former` descarga sus pesos dentro del contenedor cada vez
+que se recrea.
+
 ## Desarrollo local
 
 **Backend** (Python 3.11 o superior):
