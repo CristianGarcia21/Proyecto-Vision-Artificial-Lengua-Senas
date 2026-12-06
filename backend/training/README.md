@@ -296,6 +296,42 @@ son de la misma persona y sesión que las de entrenamiento (cuadros casi iguales
 cifra es optimista. Con otras personas el clasificador no pierde (Roboflow igual, LSC70 −1,5
 puntos), pero la medida real es el #15.
 
+### Segunda sesión de fotos (issue #65)
+
+Una segunda sesión de cristian (123 fotos, 6 de diciembre), con otro fondo y otra luz, de las
+letras débiles: A, B, D, E, F, K, M, N, P y 10–11 de Q, T y X. Como los modelos v2 no la vieron,
+es la primera medida en condiciones nuevas: el pipeline acierta **39,8 % con v1 y 69,9 % con
+v2** (la mano aparece en las 123 fotos); lo que más falla es Q → O, X, A y P.
+
+Para el v3, la primera mitad de cada letra de esta sesión se entrena (60) junto con toda la
+sesión 1 (210); la segunda mitad (63) queda **en reserva**: no se usa ni para elegir el
+checkpoint. Las dos sesiones se repiten ×4.
+
+```bash
+python -m training.prepare_propias data/sesiones/s1 --val-fraction 0 \
+    --out-classifier data/v3/cls_s1 --out-detector data/v3/det_s1
+python -m training.prepare_propias data/sesiones/s2 --val-fraction 0.5 \
+    --out-classifier data/v3/cls_s2 --out-detector data/v3/det_s2
+mv data/v3/cls_s2/val data/v3/s2_holdout_cls      # fuera de la validación del entrenamiento
+A=data/v3/cls_s1; B=data/v3/cls_s2
+python -m training.train_classifier --extra-data data/roboflow_alejo_limpio $A $A $A $A $B $B $B $B \
+    --init-from runs/mnv3l_etapa1/best.pt --trainable-blocks 8 --lr 1e-3 --backbone-lr 1e-4 \
+    --epochs 40 --patience 8 --augment strong --run-name mnv3l_propias_v3
+```
+
+| Modelos | Pipeline, sesión 2 en reserva (63) | LSC70 val | Roboflow val |
+|---|---:|---:|---:|
+| v2 (`yolo11n_mano_propias` + `mnv3l_propias_x5`) | 66,7 % | 87,1 % | 88,9 % · F1 0,888 |
+| **v3 (`yolo11n_mano_propias` + `mnv3l_propias_v3`)** | **93,7 %** | **90,4 %** | **91,5 % · F1 0,906** |
+| YOLO reentrenado con las dos sesiones + `mnv3l_propias_v3` | 92,1 % | — | — |
+
+La sesión nueva mejora el clasificador también con otras personas (LSC70 +3,3, Roboflow +2,6
+puntos): la variedad de fondo y luz sirvió más que repetir fotos. A, D, K, Q y T quedan sin
+errores; persisten M ↔ N, P → N y X. El detector **no** se reentrena: `yolo11n_mano_v3` (ajuste
+fino desde el #2 con las dos sesiones) baja en el test de Roboflow (mAP@50-95 0,723 frente a
+0,763) y en confianza. Las fotos son recortes del marco central; para el detector sirven los
+cuadros completos que la captura guarda desde el #63.
+
 ## Inferencia síncrona contra asíncrona (issue #12)
 
 Una cámara simulada entrega frames a 30 FPS durante 10 s y el mismo pipeline de la API los
