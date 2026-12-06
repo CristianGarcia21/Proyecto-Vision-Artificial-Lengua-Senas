@@ -28,6 +28,7 @@ from lsc_vision.infrastructure.fakes import (
     FakeSceneSegmenter,
 )
 from lsc_vision.infrastructure.segmentation.hsv import HsvSkinSegmenter
+from lsc_vision.infrastructure.segmentation.kmeans import KMeansHandSegmenter
 
 T = TypeVar("T")
 Factory = Callable[[Settings], T]
@@ -62,6 +63,8 @@ CLASSIFIERS: dict[str, Factory[LetterClassifier]] = {
 }
 HAND_SEGMENTERS: dict[str, Factory[HandSegmenter]] = {
     "hsv": lambda s: HsvSkinSegmenter(),
+    "kmeans": lambda s: KMeansHandSegmenter(variant="color", k=s.kmeans_k),
+    "kmeans_gray": lambda s: KMeansHandSegmenter(variant="gray", k=s.kmeans_k),
     # Elipse en la caja de la mano: segundo método para comparar en el laboratorio (#13).
     "fake": lambda s: FakeHandSegmenter(),
 }

@@ -17,6 +17,9 @@ class Settings(BaseSettings):
     hand_segmenters: list[str] = ["hsv"]
     scene_segmenter: str = "fake"
 
+    # Número de grupos de K-means (#5).
+    kmeans_k: int = 3
+
     models_dir: Path = Path("models")
     # Dónde corren los modelos de PyTorch: "cpu", "cuda" o vacío para elegir solo.
     device: str | None = None

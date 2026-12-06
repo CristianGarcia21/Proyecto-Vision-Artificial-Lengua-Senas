@@ -8,6 +8,7 @@ services:
       LSC_DETECTOR: ${LSC_DETECTOR:-fake}
       LSC_CLASSIFIER: ${LSC_CLASSIFIER:-fake}
       LSC_HAND_SEGMENTERS: ${LSC_HAND_SEGMENTERS:-["hsv"]}
+      LSC_KMEANS_K: ${LSC_KMEANS_K:-3}
       LSC_SCENE_SEGMENTER: ${LSC_SCENE_SEGMENTER:-fake}
       LSC_MODELS_DIR: /app/models
       LSC_CAPTURES_DIR: /app/data/propias
