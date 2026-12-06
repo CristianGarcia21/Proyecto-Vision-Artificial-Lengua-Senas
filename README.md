@@ -58,9 +58,13 @@ pip install -e ".[dev,ml]"
 LSC_DETECTOR=center LSC_CLASSIFIER=mobilenet uvicorn lsc_vision.api.main:app --reload
 ```
 
-`center` es un detector provisional que toma el cuadrado del centro de la imagen como la mano
-(pon la mano dentro del marco de la interfaz) hasta que esté el detector YOLO (#3). Usa GPU si
-hay; si no, CPU.
+`center` toma el cuadrado del centro de la imagen como la mano (pon la mano dentro del marco de
+la interfaz). Con el detector YOLO entrenado no hace falta el marco:
+
+```bash
+gh release download models-v1 --dir models
+LSC_DETECTOR=yolo LSC_CLASSIFIER=mobilenet uvicorn lsc_vision.api.main:app --reload
+```
 
 **Frontend** (Node 20 o superior):
 

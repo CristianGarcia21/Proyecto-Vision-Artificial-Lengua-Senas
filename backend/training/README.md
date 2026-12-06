@@ -55,6 +55,38 @@ python -m training.prepare_detector data/roboflow/alejo_v1 data/roboflow_lsc
 El dataset *LenguaSenasColombiana* (senassist), la primera opción del plan, se descartó (#45):
 son imágenes de internet (dibujos e íconos) y su licencia figura como privada.
 
+## Entrenar el detector de la mano (issues #2, #3)
+
+```bash
+python -m training.train_detector --device 0      # mps en Mac, cpu sin GPU
+```
+
+`yolo11n.pt` preentrenado en COCO, 60 épocas, `imgsz=640`, `batch=8`, semilla 42 (44 minutos en
+un Mac M4 con `mps`). El mejor modelo queda en `models/hand_detector.pt` y se activa con
+`LSC_DETECTOR=yolo`.
+
+| Partición | Imágenes | Precisión | Recall | mAP@50 | mAP@50-95 |
+|---|---:|---:|---:|---:|---:|
+| Validación | 204 | 0,994 | 0,976 | 0,988 | 0,763 |
+| Test | 99 | 0,982 | 1,000 | 0,999 | 0,731 |
+
+Por el WebSocket de la API (CPU) encuentra la mano en las 99 imágenes de test, con IoU medio
+0,858 y una latencia mediana de 28 ms por frame (detección, clasificador falso y HSV, K-means
+y SAM configurados; en vivo solo se usa el primero, HSV).
+
+**Ojo al leer las métricas:** el dataset no dice qué personas salen en cada foto, así que las
+mismas personas y fondos pueden estar en train y en test. Son optimistas; la medida real es la
+evaluación con personas nuevas (#15).
+
+![curvas de entrenamiento](../../docs/resultados/detector/results.png)
+![curva precisión-recall](../../docs/resultados/detector/BoxPR_curve.png)
+
+Los pesos están en el release `models-v1`:
+
+```bash
+gh release download models-v1 --dir models
+```
+
 ## Entrenar el clasificador (issues #20, #21)
 
 Etapa 1, backbone congelado (solo se entrena la capa final):
