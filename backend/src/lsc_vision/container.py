@@ -42,10 +42,19 @@ def _mobilenet_classifier(settings: Settings) -> LetterClassifier:
     return MobileNetLetterClassifier.from_models_dir(settings.models_dir, device=settings.device)
 
 
+def _yolo_detector(settings: Settings) -> HandDetector:
+    from lsc_vision.infrastructure.detection.yolo import YoloHandDetector
+
+    return YoloHandDetector.from_models_dir(
+        settings.models_dir, confidence=settings.min_confidence, device=settings.device
+    )
+
+
 DETECTORS: dict[str, Factory[HandDetector]] = {
     "fake": lambda s: FakeHandDetector(),
-    # Provisional hasta el detector YOLO (#3): la mano va en el marco del centro.
+    # Sin pesos de YOLO: la mano va en el marco del centro.
     "center": lambda s: CenterBoxDetector(),
+    "yolo": _yolo_detector,
 }
 CLASSIFIERS: dict[str, Factory[LetterClassifier]] = {
     "fake": lambda s: FakeLetterClassifier(),

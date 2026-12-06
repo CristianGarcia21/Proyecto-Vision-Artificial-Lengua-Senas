@@ -37,7 +37,7 @@ api/  ──►  application/  ──►  domain/  ◄──  infrastructure/
 
 | Puerto | Responsabilidad | Adaptadores |
 |---|---|---|
-| `HandDetector` | Localizar manos en la imagen | `fake`, YOLO (issue) |
+| `HandDetector` | Localizar manos en la imagen | `fake`, `center`, `yolo` |
 | `LetterClassifier` | Letra a partir del recorte de la mano | `fake`, MobileNetV3 (issue) |
 | `HandSegmenter` | Máscara de la mano | `hsv`, K-means (issue), SAM (issue) |
 | `SceneSegmenter` | Instancias / panóptica de la escena | `fake`, YOLO-seg, Mask2Former (issues) |
