@@ -39,7 +39,7 @@ api/  ──►  application/  ──►  domain/  ◄──  infrastructure/
 |---|---|---|
 | `HandDetector` | Localizar manos en la imagen | `fake`, `center`, `yolo` |
 | `LetterClassifier` | Letra a partir del recorte de la mano | `fake`, MobileNetV3 (issue) |
-| `HandSegmenter` | Máscara de la mano | `hsv`, K-means (issue), SAM (issue) |
+| `HandSegmenter` | Máscara de la mano | `hsv`, `kmeans`, `kmeans_gray`, SAM (issue) |
 | `SceneSegmenter` | Instancias / panóptica de la escena | `fake`, YOLO-seg, Mask2Former (issues) |
 
 ### Casos de uso (`application/`)
@@ -115,6 +115,7 @@ Variables de entorno del backend (prefijo `LSC_`):
 | `LSC_DETECTOR` | `fake` | Adaptador de `HandDetector` |
 | `LSC_CLASSIFIER` | `fake` | Adaptador de `LetterClassifier` |
 | `LSC_HAND_SEGMENTERS` | `["hsv"]` | Lista JSON de segmentadores de mano; el primero se usa en vivo |
+| `LSC_KMEANS_K` | `3` | Grupos de K-means |
 | `LSC_SCENE_SEGMENTER` | `fake` | Adaptador de `SceneSegmenter` |
 | `LSC_MODELS_DIR` | `models` | Carpeta con los pesos entrenados |
 | `LSC_MIN_CONFIDENCE` | `0.25` | Confianza mínima de detección |
