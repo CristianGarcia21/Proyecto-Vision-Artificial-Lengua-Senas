@@ -48,6 +48,16 @@ class BoundingBox:
         y2 = min(max(self.y2, y1 + 1), height)
         return BoundingBox(x1, y1, x2, y2)
 
+    def square_around(self, margin: float) -> BoundingBox:
+        """Cuadrado con el mismo centro, de lado igual al lado mayor más `margin` por cada lado.
+
+        Puede salirse de la imagen: hay que pasarlo por `clip`.
+        """
+        side = round(max(self.width, self.height) * (1 + 2 * margin))
+        x1 = (self.x1 + self.x2 - side) // 2
+        y1 = (self.y1 + self.y2 - side) // 2
+        return BoundingBox(x1, y1, x1 + side, y1 + side)
+
     def iou(self, other: BoundingBox) -> float:
         """Intersección sobre unión entre dos cajas."""
         ix1, iy1 = max(self.x1, other.x1), max(self.y1, other.y1)

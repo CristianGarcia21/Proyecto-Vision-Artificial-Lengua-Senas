@@ -30,7 +30,15 @@ class Settings(BaseSettings):
     device: str | None = None
     # Fotos propias del alfabeto (#19), solo para evaluar.
     captures_dir: Path = Path("data/propias")
+    # Umbral del segmentador de escena.
     min_confidence: float = 0.25
+    # Detección en vivo (#59), medido con las fotos propias: umbral del detector de la mano,
+    # cuántas manos se analizan (las más seguras), margen del recorte cuadrado que ve el
+    # clasificador (vacío = la caja tal cual) y frames que se mantiene la última mano.
+    detector_confidence: float = 0.1
+    max_hands: int = 1
+    crop_margin: float | None = 0.2
+    hold_frames: int = 3
     inference_workers: int = 1
     cors_origins: list[str] = ["http://localhost:5173", "http://localhost:8080"]
 

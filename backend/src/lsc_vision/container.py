@@ -47,7 +47,10 @@ def _yolo_detector(settings: Settings) -> HandDetector:
     from lsc_vision.infrastructure.detection.yolo import YoloHandDetector
 
     return YoloHandDetector.from_models_dir(
-        settings.models_dir, confidence=settings.min_confidence, device=settings.device
+        settings.models_dir,
+        confidence=settings.detector_confidence,
+        max_hands=settings.max_hands,
+        device=settings.device,
     )
 
 
@@ -112,6 +115,8 @@ class Container:
     segment_scene: SegmentScene
     captures: CaptureStore
     adapters: dict[str, object]
+    # Frames que el reconocimiento en vivo mantiene la última mano (#59).
+    hold_frames: int = 0
 
 
 def build_container(settings: Settings) -> Container:
@@ -130,7 +135,9 @@ def build_container(settings: Settings) -> Container:
             detector=detector,
             classifier=classifier,
             segmenter=hand_segmenters[0] if hand_segmenters else None,
-            min_confidence=settings.min_confidence,
+            min_confidence=settings.detector_confidence,
+            crop_margin=settings.crop_margin,
+            max_hands=settings.max_hands,
         ),
         compare_segmenters=CompareSegmenters(hand_segmenters, detector=detector),
         segment_scene=SegmentScene(scene_segmenter),
@@ -141,4 +148,5 @@ def build_container(settings: Settings) -> Container:
             "hand_segmenters": settings.hand_segmenters,
             "scene_segmenter": settings.scene_segmenter,
         },
+        hold_frames=settings.hold_frames,
     )

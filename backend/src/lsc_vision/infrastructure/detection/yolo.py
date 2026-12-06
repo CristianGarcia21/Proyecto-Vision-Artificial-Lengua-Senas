@@ -38,7 +38,11 @@ class YoloHandDetector:
 
     @classmethod
     def from_models_dir(
-        cls, models_dir: Path, confidence: float = 0.25, device: str | None = None
+        cls,
+        models_dir: Path,
+        confidence: float = 0.25,
+        max_hands: int = 2,
+        device: str | None = None,
     ) -> YoloHandDetector:
         weights = Path(models_dir) / WEIGHTS_NAME
         if not weights.exists():
@@ -48,7 +52,7 @@ class YoloHandDetector:
             )
         from ultralytics import YOLO
 
-        return cls(YOLO(str(weights)), confidence=confidence, device=device)
+        return cls(YOLO(str(weights)), confidence=confidence, max_hands=max_hands, device=device)
 
     def detect(self, image: Image) -> list[HandDetection]:
         height, width = image.shape[:2]

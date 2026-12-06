@@ -119,5 +119,9 @@ Variables de entorno del backend (prefijo `LSC_`):
 | `LSC_KMEANS_K` | `3` | Grupos de K-means |
 | `LSC_SCENE_SEGMENTER` | `fake` | Adaptador de `SceneSegmenter` |
 | `LSC_MODELS_DIR` | `models` | Carpeta con los pesos entrenados |
-| `LSC_MIN_CONFIDENCE` | `0.25` | Confianza mínima de detección |
+| `LSC_MIN_CONFIDENCE` | `0.25` | Confianza mínima del segmentador de escena |
+| `LSC_DETECTOR_CONFIDENCE` | `0.1` | Confianza mínima del detector de la mano |
+| `LSC_MAX_HANDS` | `1` | Manos que se analizan por frame (las más seguras) |
+| `LSC_CROP_MARGIN` | `0.2` | Margen del recorte cuadrado que ve el clasificador (vacío = la caja tal cual) |
+| `LSC_HOLD_FRAMES` | `3` | Frames que el WebSocket mantiene la última mano si el detector la pierde |
 | `LSC_INFERENCE_WORKERS` | `1` | Hilos de inferencia |
