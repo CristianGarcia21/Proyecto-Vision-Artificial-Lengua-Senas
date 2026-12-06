@@ -2535,3 +2535,80 @@ button:disabled {
     backdrop-filter: none;
   }
 }
+
+/* ---------- Tira del alfabeto (En vivo, Pizarra) ---------- */
+
+.sign-strip {
+  width: 100%;
+  max-width: 1360px;
+  margin: 0 auto;
+  padding: 0 40px;
+}
+
+.sign-strip__list {
+  list-style: none;
+  margin: 0;
+  padding: 4px 0 8px;
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.sign-strip__item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 6px 4px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--fill);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+  transition: background-color 150ms var(--ease-out), transform 120ms var(--ease-out);
+}
+
+.sign-strip__item:hover {
+  background: var(--fill-hover);
+}
+
+.sign-strip__item:active {
+  transform: scale(0.96);
+}
+
+/* Las letras con movimiento no las lee la cámara: se ven más tenues. */
+.sign-strip__item[data-motion='true'] {
+  color: var(--muted);
+}
+
+.sign-strip__item[data-motion='true'] .sign-strip__image {
+  opacity: 0.55;
+}
+
+.sign-strip__image {
+  display: block;
+  width: 72px;
+  height: 72px;
+}
+
+.sign-strip__image img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  mix-blend-mode: multiply;
+}
+
+.sign-strip__letter {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+@media (max-width: 900px) {
+  .sign-strip {
+    padding: 0 20px;
+  }
+}
