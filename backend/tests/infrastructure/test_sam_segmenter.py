@@ -52,6 +52,14 @@ def test_drops_loose_specks(image):
     )
 
 
+def test_inverts_a_mask_that_marks_the_background(image):
+    masks = np.ones((1, 120, 160))
+    masks[0, 40:80, 60:100] = 0  # SAM marcó todo menos la mano (el centro queda fuera)
+    mask = SamHandSegmenter(StubSam(masks)).segment(image, BoundingBox(0, 0, 160, 120))
+    assert mask.data.sum() == 1600
+    assert mask.data[60, 80]
+
+
 def test_no_result_gives_an_empty_mask(image):
     assert SamHandSegmenter(StubSam(None)).segment(image).coverage == 0.0
 
