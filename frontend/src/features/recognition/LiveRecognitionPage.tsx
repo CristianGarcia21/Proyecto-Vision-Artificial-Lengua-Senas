@@ -3,6 +3,7 @@ import type { FrameAnalysis } from '../../api/types'
 import { useWebcam } from '../camera/useWebcam'
 import { SignGuide } from '../guide/SignGuide'
 import { SignLookup, SignLookupPopover } from '../guide/SignLookup'
+import { SignStrip } from '../guide/SignStrip'
 import { useGuideRoute } from '../guide/useGuideRoute'
 import { ActionBar } from './ActionBar'
 import { CameraView } from './CameraView'
@@ -172,6 +173,8 @@ export function LiveRecognitionPage({
             </button>
           </div>
         </header>
+
+        {!camera && <SignStrip onOpenGuide={openGuide} />}
 
         <main className="live__main">
           <CameraView
