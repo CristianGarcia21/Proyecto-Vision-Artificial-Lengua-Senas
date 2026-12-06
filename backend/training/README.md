@@ -332,6 +332,39 @@ fino desde el #2 con las dos sesiones) baja en el test de Roboflow (mAP@50-95 0,
 0,763) y en confianza. Las fotos son recortes del marco central; para el detector sirven los
 cuadros completos que la captura guarda desde el #63.
 
+### Fotos de Juan Fernando (issue #67)
+
+427 fotos de Juan Fernando (las 21 letras, unas 20 de cada una). Es la primera persona que los
+modelos no habían visto: el pipeline acierta **60,0 % con v1, 54,1 % con v2 y 70,5 % con v3**, y
+los tres sacan 0 en M, N, Q y T. No es un error del modelo: Juan Fernando hace esas letras con
+otra variante. Su M y su N son el puño cerrado con el pulgar debajo de los dedos (como el dibujo
+del INSOR) y no los dedos hacia abajo; su Q es un círculo y su T, la mano plana con el pulgar
+cruzado. Las etiquetas no cambian: el clasificador tiene que aprender las dos variantes de cada
+letra. El detector encuentra la mano en todas las fotos, así que no se recalibra.
+
+El primer 60 % de cada letra se entrena (253 fotos, repetidas ×3) junto con lo del v3. El 40 %
+restante (174) queda **en reserva**, igual que la sesión 2.
+
+```bash
+python -m training.prepare_propias data/propias/juan-fernando --val-fraction 0.4 \
+    --out-classifier data/v4/cls_jf --out-detector data/v4/det_jf
+mv data/v4/cls_jf/val data/v4/jf_holdout_cls      # fuera de la validación del entrenamiento
+A=data/v3/cls_s1; B=data/v3/cls_s2; J=data/v4/cls_jf
+python -m training.train_classifier --extra-data data/roboflow_alejo_limpio $A $A $A $A $B $B $B $B $J $J $J \
+    --init-from runs/mnv3l_etapa1/best.pt --trainable-blocks 8 --lr 1e-3 --backbone-lr 1e-4 \
+    --epochs 40 --patience 8 --augment strong --run-name mnv3l_v4
+```
+
+| Modelos (detector `yolo11n_mano_propias`) | Juan Fernando en reserva (174) | Sesión 2 en reserva (63) | LSC70 val | Roboflow val |
+|---|---:|---:|---:|---:|
+| v3 (`mnv3l_propias_v3`) | 72,4 % | 93,7 % | 90,4 % | 91,5 % · F1 0,906 |
+| **v4 (`mnv3l_v4`)** | **97,7 %** | **93,7 %** | 88,9 % | 90,2 % · F1 0,883 |
+
+M, N, Q y T pasan de 0 a 33 de 33. Quedan B → C (3) e I → U (1). LSC70 y Roboflow bajan 1,5 y 1,3
+puntos: se cede un poco con esos datasets a cambio de reconocer la segunda variante. Juan
+Fernando ya no sirve como persona no vista para el #15: esa evaluación necesita una tercera
+persona.
+
 ## Inferencia síncrona contra asíncrona (issue #12)
 
 Una cámara simulada entrega frames a 30 FPS durante 10 s y el mismo pipeline de la API los
