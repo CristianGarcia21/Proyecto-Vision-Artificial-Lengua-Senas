@@ -162,7 +162,8 @@ del centro, 60 % del lado menor). Luego:
 python -m training.evaluate_classifier runs/mnv3l_r1_strong/best.pt data/propias/cristian
 ```
 
-Estas fotos son solo para evaluar: nunca se usan para entrenar ni se suben al repo.
+Estas fotos no se suben al repo y sirven para evaluar, salvo las de cristian, que desde el #59
+se usan para entrenar (ver "Entrenar con fotos propias").
 
 ## Sumar fotos reales de Roboflow (issue #43)
 
@@ -243,6 +244,56 @@ Con datos reales los tres rinden igual (2 puntos de diferencia, dentro del marge
 por letra). Se queda **MobileNetV3-Large**: es el más rápido en CPU, donde corre la app en
 Docker, y de los más pequeños. ResNet18 solo gana en GPU. Las letras que fallan (T en 0 % con
 los tres; A y X a lo sumo 10 %) no mejoran cambiando de red: necesitan más datos.
+
+## Entrenar con fotos propias (issue #59)
+
+Las fotos de **cristian** (211, 21 letras) pasan a ser datos de entrenamiento: desde aquí ya no
+sirven para evaluar, y la evaluación final (#15) va con otras personas.
+
+```bash
+python -m training.prepare_detector data/roboflow/alejo_v1 data/roboflow_lsc
+python -m training.prepare_propias data/propias/cristian --device 0
+```
+
+Por letra, el último 20 % de las fotos va a validación (168 train / 43 val). El detector actual
+(umbral 0,05) busca la mano en cada foto. El clasificador recibe el mismo recorte que en vivo
+(cuadrado con 20 % de margen; sin mano, la foto entera). El detector recibe pseudo-etiquetas
+solo si la caja tiene confianza ≥ 0,15 (164 fotos): las de menos suelen ser holgadas (brazo,
+torso). `dudosas.txt`, `sin_mano.txt` y `revision/` sirven para revisarlas.
+
+Clasificador: la receta de `mnv3l_rf_limpio` sumando las fotos, repetidas 5 veces para que
+pesen (son el 2,5 % del total):
+
+```bash
+P=data/propias_split
+python -m training.train_classifier --extra-data data/roboflow_alejo_limpio $P $P $P $P $P \
+    --init-from runs/mnv3l_etapa1/best.pt --trainable-blocks 8 --lr 1e-3 --backbone-lr 1e-4 \
+    --epochs 40 --patience 8 --augment strong --run-name mnv3l_propias_x5
+```
+
+Detector: ajuste fino de los pesos del #2 con Roboflow + fotos propias (30 épocas):
+
+```bash
+python -m training.train_detector --model models/hand_detector.pt --data data/detector_mix.yaml \
+    --epochs 30 --patience 10 --device 0 --run-name yolo11n_mano_propias --models-dir models_candidatos
+```
+
+| Clasificador | Fotos propias val (43) | LSC70 val (1.260) | Roboflow val (153) |
+|---|---:|---:|---:|
+| `mnv3l_rf_limpio` (anterior) | 58,1 % | 88,7 % | 88,9 % · F1 0,875 |
+| + fotos propias ×1 | 81,4 % | 87,9 % | 88,9 % · F1 0,884 |
+| **+ fotos propias ×5 (elegido)** | **90,7 %** | 87,1 % | 88,9 % · F1 0,888 |
+
+| Detector | Test Roboflow mAP@50-95 | Mano en fotos propias val (umbral 0,1) | Confianza mediana |
+|---|---:|---:|---:|
+| `yolo11n_mano` (anterior) | 0,731 | 39 / 43 | 0,46 |
+| **`yolo11n_mano_propias`** | **0,763** | **43 / 43** | **0,79** |
+
+Pipeline completo (detector + clasificador, valores en vivo del #59) en las 43 fotos de
+validación: **58,1 % → 95,3 %**; con el detector nuevo, la O pasa de 0/2 a 2/2. Ojo: esas fotos
+son de la misma persona y sesión que las de entrenamiento (cuadros casi iguales), así que la
+cifra es optimista. Con otras personas el clasificador no pierde (Roboflow igual, LSC70 −1,5
+puntos), pero la medida real es el #15.
 
 ## Inferencia síncrona contra asíncrona (issue #12)
 

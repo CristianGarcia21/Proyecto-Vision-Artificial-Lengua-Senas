@@ -3,7 +3,8 @@
 Cada foto queda en `<raíz>/<persona>/<letra>/<fecha>.jpg`, el formato que lee
 `training/evaluate_classifier.py`. Se guarda el mismo recorte que clasifica la app con el
 detector `center`: un cuadrado centrado de 0,6 × el lado menor (el marco de la pantalla).
-Las fotos son solo para evaluar: nunca se usan para entrenar ni se suben al repo.
+Las fotos no se suben al repo. Sirven para evaluar, salvo las de las personas que se usen para
+entrenar (`training/prepare_propias.py`, #59): la evaluación final (#15) va con otras personas.
 """
 
 from __future__ import annotations
