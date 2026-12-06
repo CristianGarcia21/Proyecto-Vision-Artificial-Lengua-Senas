@@ -4,7 +4,8 @@ Usa MobileSAM a través de Ultralytics: es la variante pequeña de Segment Anyth
 sobra en una GPU de 4 GB. Es la máscara de referencia para medir HSV y K-means.
 
 El prompt lleva la caja y un punto positivo en su centro. Solo con la caja, cuando la mano la
-llena y toca sus bordes, SAM a menudo devolvía el fondo en vez de la mano.
+llena y toca sus bordes, SAM a menudo devolvía el fondo en vez de la mano. Aun con el punto a
+veces lo hace: entonces la máscara no contiene el punto y se invierte.
 
 Los pesos (`mobile_sam.pt`, ~40 MB) se descargan solos a la carpeta de modelos la primera vez.
 """
@@ -72,7 +73,11 @@ class SamHandSegmenter:
             if full.shape != (height, width):
                 full = cv2.resize(full, (width, height), interpolation=cv2.INTER_NEAREST)
             # Solo lo que cae dentro de la caja, igual que los demás segmentadores.
-            inside = _largest_blob(full[box.y1 : box.y2, box.x1 : box.x2])
+            region = full[box.y1 : box.y2, box.x1 : box.x2]
+            # El punto central es positivo: si la máscara no lo contiene, SAM marcó el fondo.
+            if not region[region.shape[0] // 2, region.shape[1] // 2]:
+                region = 1 - region
+            inside = _largest_blob(region)
             mask[box.y1 : box.y2, box.x1 : box.x2] = inside
         return SegmentationMask(mask, self.name)
 

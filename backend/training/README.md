@@ -317,8 +317,8 @@ en 200 imágenes de train:
 
 | Rango | H | S | V | IoU train (200) | IoU valid (204) |
 |---|---|---|---|---:|---:|
-| Inicial | 0–25 | 30–180 | 60–255 | 0,652 | 0,654 |
-| **Calibrado (actual)** | **175–16** | **50–240** | **60–255** | **0,748** | **0,750** |
+| Inicial | 0–25 | 30–180 | 60–255 | 0,649 | 0,646 |
+| **Calibrado (actual)** | **175–16** | **50–240** | **60–255** | **0,746** | **0,741** |
 
 El H calibrado da la vuelta por el rojo (175–179 y 0–16): la piel rosada o con sombra cae a
 ambos lados del cero. Bajar el techo de H de 25 a 16 deja fuera madera y paredes amarillas, y
@@ -330,9 +330,9 @@ subir el piso de S de 30 a 50 deja fuera paredes blancas y grises. Se cambia con
 
 | Método | IoU medio | Desviación | Mediana |
 |---|---:|---:|---:|
-| `hsv` (calibrado) | **0,750** | 0,213 | 0,806 |
-| `kmeans` (color Lab, k=3) | 0,593 | 0,222 | 0,605 |
-| `kmeans_gray` (grises, k=3) | 0,467 | 0,218 | 0,443 |
+| `hsv` (calibrado) | **0,741** | 0,224 | 0,805 |
+| `kmeans` (color Lab, k=3) | 0,585 | 0,229 | 0,599 |
+| `kmeans_gray` (grises, k=3) | 0,462 | 0,220 | 0,442 |
 
 IoU medio según la luminosidad del recorte (tercios de 68 imágenes):
 
@@ -340,7 +340,7 @@ IoU medio según la luminosidad del recorte (tercios de 68 imágenes):
 |---|---:|---:|---:|
 | Oscuros | 0,723 | 0,597 | 0,494 |
 | Medios | 0,740 | 0,593 | 0,499 |
-| Claros | 0,786 | 0,589 | 0,407 |
+| Claros | 0,760 | 0,567 | 0,393 |
 
 Ejemplos (recortes del dataset *lenguaje de señas Colombia*, alejo071526, CC BY 4.0). Columnas:
 original, SAM, `hsv`, `kmeans`, `kmeans_gray`.
@@ -349,17 +349,33 @@ original, SAM, `hsv`, `kmeans`, `kmeans_gray`.
 |---|---|
 | ![mejores](../../docs/resultados/segmentacion/buenos.jpg) | ![peores](../../docs/resultados/segmentacion/malos.jpg) |
 
+**Con las fotos propias (#19).** La caja sale del detector YOLO; la referencia es SAM:
+
+| Fotos | Imágenes con mano detectada | `hsv` | `kmeans` | `kmeans_gray` |
+|---|---:|---:|---:|---:|
+| juan-fernando (pared clara, luz natural) | 427 de 427 | **0,887** | 0,604 | 0,532 |
+| cristian (cámara web, camiseta marrón y verde) | 235 de 333 | 0,180 | **0,418** | 0,383 |
+
+Es el hallazgo principal: el HSV calibrado con el dataset **no generaliza** a la cámara de
+Cristian. Su cámara da colores más apagados y ruidosos, y la camiseta marrón cae dentro del
+rango de piel, así que la máscara sale salpicada o se llena de ropa. K-means falla menos ahí
+(no depende de un rango fijo) pero tampoco llega a 0,5. Además YOLO no detectó la mano en 98
+de sus 333 fotos (30 %), porque en ellas la mano está parcialmente fuera del marco o tapa la
+cara. Un rango HSV fijo sirve para un fondo y una cámara conocidos; para cualquier otra
+cámara habría que recalibrarlo o usar SAM.
+
 **Cuándo falla cada uno**
 
 - **HSV** no encuentra nada en fotos en blanco y negro o con luz muy cálida, y se desborda
   cuando el fondo tiene color de piel (madera, paredes beige). Con poca luz empeora.
 - **K-means** no sabe qué grupo es la mano: si la mano toca los bordes de la caja o el fondo es
   parecido, puede elegir el fondo. En grises es peor porque pierde el color.
-- **SAM** es la referencia, no una verdad anotada a mano. Solo con la caja a menudo devolvía el
-  fondo; con el punto central dejó de pasar en los casos revisados, pero tarda ~0,3 s en CPU.
+- **SAM** es la referencia, no una verdad anotada a mano. Solo con la caja devolvía el fondo; con
+  un punto central en el prompt mejoró, y cuando aun así la máscara no contiene ese punto se
+  invierte. Tarda ~0,3 s en CPU. Se revisaron las galerías a ojo, no todas las imágenes.
 
-Pendiente (#4): probar con fotos de los integrantes y medir por tono de piel, que el dataset no
-etiqueta y que tiene pocas personas.
+Limitación: solo hay dos personas propias; el tono de piel no está etiquetado, así que no se
+midió por tono.
 
 ## Estructura (cada script lo crea su issue)
 
