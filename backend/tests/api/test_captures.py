@@ -7,7 +7,9 @@ from lsc_vision.config import Settings
 
 @pytest.fixture
 def captures_client(tmp_path):
-    settings = Settings(_env_file=None, captures_dir=tmp_path)
+    settings = Settings(
+        _env_file=None, captures_dir=tmp_path / "propias", frames_dir=tmp_path / "escenas"
+    )
     with TestClient(create_app(settings)) as test_client:
         yield test_client
 
@@ -24,7 +26,8 @@ def test_save_capture_returns_new_count(captures_client, jpeg_bytes, tmp_path):
 
     assert response.status_code == 201
     assert response.json() == {"letter": "A", "count": 1}
-    assert len(list((tmp_path / "ana" / "A").glob("*.jpg"))) == 1
+    assert len(list((tmp_path / "propias" / "ana" / "A").glob("*.jpg"))) == 1
+    assert len(list((tmp_path / "escenas" / "ana" / "A").glob("*.jpg"))) == 1
 
 
 def test_list_captures_gives_count_per_letter(captures_client, jpeg_bytes):

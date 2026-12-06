@@ -26,6 +26,8 @@ class Settings(BaseSettings):
     kmeans_k: int = 3
 
     models_dir: Path = Path("models")
+    # Cuadros completos de las fotos propias (`captures_dir`), para reentrenar el detector (#63).
+    frames_dir: Path = Path("data/escenas")
     # Dónde corren los modelos de PyTorch: "cpu", "cuda" o vacío para elegir solo.
     device: str | None = None
     # Fotos propias del alfabeto (#19), solo para evaluar.

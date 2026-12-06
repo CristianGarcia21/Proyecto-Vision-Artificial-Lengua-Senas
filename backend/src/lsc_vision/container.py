@@ -141,7 +141,7 @@ def build_container(settings: Settings) -> Container:
         ),
         compare_segmenters=CompareSegmenters(hand_segmenters, detector=detector),
         segment_scene=SegmentScene(scene_segmenter),
-        captures=CaptureStore(settings.captures_dir),
+        captures=CaptureStore(settings.captures_dir, frames_root=settings.frames_dir),
         adapters={
             "detector": settings.detector,
             "classifier": settings.classifier,

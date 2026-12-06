@@ -30,8 +30,15 @@ class InvalidCaptureError(ValueError):
 
 
 class CaptureStore:
-    def __init__(self, root: Path, relative_size: float = 0.6) -> None:
+    """Con `frames_root`, también guarda el cuadro completo (sin recomprimir) con el mismo
+    nombre en `<frames_root>/<persona>/<letra>/`: es lo que necesita YOLO para reentrenarse (#63).
+    """
+
+    def __init__(
+        self, root: Path, relative_size: float = 0.6, frames_root: Path | None = None
+    ) -> None:
         self._root = Path(root)
+        self._frames_root = Path(frames_root) if frames_root else None
         self._crop = CenterBoxDetector(relative_size=relative_size)
 
     def save(self, person: str, letter: str, data: bytes) -> int:
@@ -44,7 +51,12 @@ class CaptureStore:
         if not ok:
             raise ValueError("No se pudo codificar la foto")
         folder.mkdir(parents=True, exist_ok=True)
-        self._new_path(folder).write_bytes(encoded.tobytes())
+        path = self._new_path(folder)
+        path.write_bytes(encoded.tobytes())
+        if self._frames_root:
+            frame = self._frame_path(path)
+            frame.parent.mkdir(parents=True, exist_ok=True)
+            frame.write_bytes(data)
         return len(self._photos(folder))
 
     def counts(self, person: str) -> dict[str, int]:
@@ -58,7 +70,14 @@ class CaptureStore:
         if not photos:
             raise LookupError(f"No hay fotos de {letter} para {person}")
         photos[-1].unlink()
+        if self._frames_root:
+            self._frame_path(photos[-1]).unlink(missing_ok=True)
         return len(photos) - 1
+
+    def _frame_path(self, photo: Path) -> Path:
+        """El cuadro completo de una foto: misma persona, letra y nombre."""
+        assert self._frames_root is not None
+        return self._frames_root / photo.relative_to(self._root)
 
     def _folder(self, person: str, letter: str) -> Path:
         if not _PERSON.fullmatch(person):

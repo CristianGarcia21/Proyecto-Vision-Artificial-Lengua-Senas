@@ -14,10 +14,13 @@ services:
       LSC_SCENE_SEGMENTER: ${LSC_SCENE_SEGMENTER:-fake}
       LSC_MODELS_DIR: /app/models
       LSC_CAPTURES_DIR: /app/data/propias
+      LSC_FRAMES_DIR: /app/data/escenas
     volumes:
       - ./backend/models:/app/models:ro
       # Fotos propias del alfabeto (#19): se guardan en tu disco, no dentro del contenedor.
       - ./backend/data/propias:/app/data/propias
+      # Y sus cuadros completos, para reentrenar el detector (#63).
+      - ./backend/data/escenas:/app/data/escenas
     ports:
       - "8000:8000"
 
