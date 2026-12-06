@@ -90,3 +90,45 @@ def test_rejects_invalid_image_without_writing(tmp_path):
     with pytest.raises(InvalidImageError):
         CaptureStore(tmp_path).save("ana", "A", b"nada")
     assert not (tmp_path / "ana").exists()
+
+
+def test_save_also_keeps_the_full_frame_untouched(tmp_path):
+    # Para reentrenar YOLO hace falta la mano dentro del cuadro entero (#63).
+    crops, frames = tmp_path / "propias", tmp_path / "escenas"
+    store = CaptureStore(crops, frames_root=frames)
+    data = _jpeg(200, 100)
+
+    store.save("ana", "B", data)
+
+    [crop] = (crops / "ana" / "B").iterdir()
+    [frame] = (frames / "ana" / "B").iterdir()
+    assert frame.name == crop.name
+    assert frame.read_bytes() == data  # sin recomprimir
+    assert cv2.imread(str(crop)).shape[:2] == (60, 60)
+
+
+def test_delete_last_also_removes_its_full_frame(tmp_path):
+    crops, frames = tmp_path / "propias", tmp_path / "escenas"
+    store = CaptureStore(crops, frames_root=frames)
+    store.save("ana", "B", _jpeg())
+    store.save("ana", "B", _jpeg())
+
+    store.delete_last("ana", "B")
+
+    assert [p.name for p in (frames / "ana" / "B").iterdir()] == [
+        p.name for p in (crops / "ana" / "B").iterdir()
+    ]
+
+
+def test_without_frames_root_only_the_crop_is_saved(tmp_path):
+    CaptureStore(tmp_path / "propias").save("ana", "B", _jpeg())
+
+    assert not (tmp_path / "escenas").exists()
+
+
+def test_settings_point_frames_to_their_own_folder():
+    from pathlib import Path
+
+    from lsc_vision.config import Settings
+
+    assert Settings(_env_file=None).frames_dir == Path("data/escenas")
