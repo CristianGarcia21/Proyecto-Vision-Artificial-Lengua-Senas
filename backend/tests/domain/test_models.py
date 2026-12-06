@@ -40,3 +40,20 @@ class TestSegmentationMask:
     def test_iou_of_empty_masks_is_one(self):
         empty = SegmentationMask(np.zeros((3, 3), dtype=bool), "x")
         assert empty.iou(empty) == 1.0
+
+
+class TestSquareAround:
+    """Recorte para el clasificador (#59): cuadrado, centrado en la caja y con margen."""
+
+    def test_squares_the_longest_side_with_margin(self):
+        box = BoundingBox(40, 20, 60, 60).square_around(margin=0.25)  # 20x40, centro (50, 40)
+        assert (box.width, box.height) == (60, 60)
+        assert (box.x1 + box.x2, box.y1 + box.y2) == (100, 80)
+
+    def test_without_margin_only_squares(self):
+        box = BoundingBox(0, 0, 30, 10).square_around(margin=0.0)
+        assert (box.width, box.height) == (30, 30)
+
+    def test_may_go_outside_the_image_until_clipped(self):
+        box = BoundingBox(0, 0, 20, 20).square_around(margin=0.5).clip(100, 100)
+        assert box == BoundingBox(0, 0, 30, 30)

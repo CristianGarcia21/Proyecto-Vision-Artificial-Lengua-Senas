@@ -70,3 +70,30 @@ async def test_runner_executes_off_event_loop():
 def test_container_rejects_unknown_adapter():
     with pytest.raises(ValueError, match="Opciones"):
         build_container(Settings(_env_file=None, detector="no-existe"))
+
+
+def test_live_detection_defaults():
+    # Valores medidos con las fotos propias (#59).
+    settings = Settings(_env_file=None)
+    assert settings.detector_confidence == 0.1
+    assert settings.max_hands == 1
+    assert settings.crop_margin == 0.2
+    assert settings.hold_frames == 3
+
+
+def test_yolo_factory_uses_the_detector_settings(monkeypatch):
+    from lsc_vision.container import DETECTORS
+    from lsc_vision.infrastructure.detection.yolo import YoloHandDetector
+
+    received = {}
+
+    def fake_from_models_dir(models_dir, **kwargs):
+        received.update(kwargs)
+        return "yolo"
+
+    monkeypatch.setattr(YoloHandDetector, "from_models_dir", staticmethod(fake_from_models_dir))
+    settings = Settings(_env_file=None, detector_confidence=0.07, max_hands=2, min_confidence=0.5)
+    DETECTORS["yolo"](settings)
+
+    assert received["confidence"] == 0.07
+    assert received["max_hands"] == 2

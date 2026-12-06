@@ -19,6 +19,7 @@ from lsc_vision.api.dependencies import (
     ws_container,
     ws_runner,
 )
+from lsc_vision.application.analyze_frame import HandTrack
 from lsc_vision.container import Container
 from lsc_vision.infrastructure.async_inference import AsyncInferenceRunner, LatestOnlyQueue
 from lsc_vision.infrastructure.captures import InvalidCaptureError
@@ -124,6 +125,8 @@ async def recognize_stream(
     """
     await websocket.accept()
     queue: LatestOnlyQueue[bytes] = LatestOnlyQueue()
+    # Si el detector pierde la mano unos frames, se mantiene la última (#59).
+    track = HandTrack(container.hold_frames)
 
     async def receive_frames() -> None:
         while True:
@@ -137,7 +140,7 @@ async def recognize_stream(
             except InvalidImageError:
                 await websocket.send_json({"error": "frame inválido"})
                 continue
-            analysis = await runner.run(container.analyze_frame.execute, image)
+            analysis = await runner.run(container.analyze_frame.execute, image, track)
             dto = schemas.frame_analysis_dto(analysis, dropped_frames=queue.dropped)
             await websocket.send_text(dto.model_dump_json())
 
