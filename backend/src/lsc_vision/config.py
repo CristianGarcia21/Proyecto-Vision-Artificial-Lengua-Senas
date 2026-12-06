@@ -7,6 +7,8 @@ from pathlib import Path
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from lsc_vision.infrastructure.segmentation.hsv import DEFAULT_LOWER, DEFAULT_UPPER
+
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="LSC_", env_file=".env", extra="ignore")
@@ -17,6 +19,9 @@ class Settings(BaseSettings):
     hand_segmenters: list[str] = ["hsv"]
     scene_segmenter: str = "fake"
 
+    # Rango de piel (H, S, V) de la máscara HSV (#4).
+    hsv_lower: tuple[int, int, int] = DEFAULT_LOWER
+    hsv_upper: tuple[int, int, int] = DEFAULT_UPPER
     # Número de grupos de K-means (#5).
     kmeans_k: int = 3
 

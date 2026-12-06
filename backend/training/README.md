@@ -270,6 +270,65 @@ resto de la escena, a cambio de ser unas 10 veces más lento en CPU: **se usa so
 laboratorio**, no en la vista en vivo. `yolo-seg` sí es bastante rápido para video; con un
 modelo tan pequeño la GPU de Apple no le ayuda (salió más lenta que la CPU).
 
+## Segmentación de la mano: HSV y K-means contra SAM (issues #4, #6, #25)
+
+La referencia es `sam` (MobileSAM con la caja de la mano y un punto en su centro). La caja sale
+de las etiquetas del dataset, así que se mide la segmentación y no el detector.
+
+```bash
+python -m training.calibrate_hsv data/roboflow_lsc/train --limit 200      # calibrar HSV
+python -m training.evaluate_segmentation data/roboflow_lsc/valid          # tabla y galerías
+```
+
+**Calibración de HSV.** Búsqueda, un límite a la vez, del rango con mayor IoU medio contra SAM
+en 200 imágenes de train:
+
+| Rango | H | S | V | IoU train (200) | IoU valid (204) |
+|---|---|---|---|---:|---:|
+| Inicial | 0–25 | 30–180 | 60–255 | 0,652 | 0,654 |
+| **Calibrado (actual)** | **175–16** | **50–240** | **60–255** | **0,748** | **0,750** |
+
+El H calibrado da la vuelta por el rojo (175–179 y 0–16): la piel rosada o con sombra cae a
+ambos lados del cero. Bajar el techo de H de 25 a 16 deja fuera madera y paredes amarillas, y
+subir el piso de S de 30 a 50 deja fuera paredes blancas y grises. Se cambia con
+`LSC_HSV_LOWER` y `LSC_HSV_UPPER`; para probar a mano sobre una foto, con deslizadores:
+`python -m training.calibrate_hsv --trackbars foto.jpg`.
+
+**Resultado en valid (204 imágenes):**
+
+| Método | IoU medio | Desviación | Mediana |
+|---|---:|---:|---:|
+| `hsv` (calibrado) | **0,750** | 0,213 | 0,806 |
+| `kmeans` (color Lab, k=3) | 0,593 | 0,222 | 0,605 |
+| `kmeans_gray` (grises, k=3) | 0,467 | 0,218 | 0,443 |
+
+IoU medio según la luminosidad del recorte (tercios de 68 imágenes):
+
+| Recortes | `hsv` | `kmeans` | `kmeans_gray` |
+|---|---:|---:|---:|
+| Oscuros | 0,723 | 0,597 | 0,494 |
+| Medios | 0,740 | 0,593 | 0,499 |
+| Claros | 0,786 | 0,589 | 0,407 |
+
+Ejemplos (recortes del dataset *lenguaje de señas Colombia*, alejo071526, CC BY 4.0). Columnas:
+original, SAM, `hsv`, `kmeans`, `kmeans_gray`.
+
+| Mejores | Peores |
+|---|---|
+| ![mejores](../../docs/resultados/segmentacion/buenos.jpg) | ![peores](../../docs/resultados/segmentacion/malos.jpg) |
+
+**Cuándo falla cada uno**
+
+- **HSV** no encuentra nada en fotos en blanco y negro o con luz muy cálida, y se desborda
+  cuando el fondo tiene color de piel (madera, paredes beige). Con poca luz empeora.
+- **K-means** no sabe qué grupo es la mano: si la mano toca los bordes de la caja o el fondo es
+  parecido, puede elegir el fondo. En grises es peor porque pierde el color.
+- **SAM** es la referencia, no una verdad anotada a mano. Solo con la caja a menudo devolvía el
+  fondo; con el punto central dejó de pasar en los casos revisados, pero tarda ~0,3 s en CPU.
+
+Pendiente (#4): probar con fotos de los integrantes y medir por tono de piel, que el dataset no
+etiqueta y que tiene pocas personas.
+
 ## Estructura (cada script lo crea su issue)
 
 | Script | Qué hace | Issue |
@@ -281,7 +340,8 @@ modelo tan pequeño la GPU de Apple no le ayuda (salió más lenta que la CPU).
 | `train_detector.py` | Entrena YOLO para detectar la mano | A2 |
 | `train_classifier.py` | Entrena la CNN (MobileNetV3, EfficientNet-B0, ResNet18) con transfer learning | B2, #23 |
 | `evaluate_classifier.py` | Matriz de confusión, métricas por letra, tamaño y latencia | #22, #23 |
-| `evaluate_segmentation.py` | IoU de HSV / K-means / SAM contra máscaras de referencia | A6 |
+| `evaluate_segmentation.py` | IoU de HSV y K-means contra SAM | #25 |
+| `calibrate_hsv.py` | Calibra el rango HSV de piel (automático o con deslizadores) | #4 |
 | `benchmark_scene.py` | Tiempo y resultado de YOLO-seg y Mask2Former | #7 |
 | `benchmark_async.py` | FPS y latencia de inferencia síncrona contra asíncrona | #12 |
 

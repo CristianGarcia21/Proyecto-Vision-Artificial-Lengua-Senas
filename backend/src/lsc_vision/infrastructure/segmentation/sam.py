@@ -3,6 +3,9 @@
 Usa MobileSAM a través de Ultralytics: es la variante pequeña de Segment Anything y cabe de
 sobra en una GPU de 4 GB. Es la máscara de referencia para medir HSV y K-means.
 
+El prompt lleva la caja y un punto positivo en su centro. Solo con la caja, cuando la mano la
+llena y toca sus bordes, SAM a menudo devolvía el fondo en vez de la mano.
+
 Los pesos (`mobile_sam.pt`, ~40 MB) se descargan solos a la carpeta de modelos la primera vez.
 """
 
@@ -17,6 +20,14 @@ import numpy as np
 from lsc_vision.domain.models import BoundingBox, Image, SegmentationMask
 
 DEFAULT_WEIGHTS = "mobile_sam.pt"
+
+
+def _largest_blob(mask: np.ndarray) -> np.ndarray:
+    """La mancha conectada más grande: quita las motas sueltas que deja SAM."""
+    count, components, stats, _ = cv2.connectedComponentsWithStats(mask)
+    if count <= 1:
+        return mask > 0
+    return components == 1 + int(np.argmax(stats[1:, cv2.CC_STAT_AREA]))
 
 
 class SamHandSegmenter:
@@ -45,8 +56,13 @@ class SamHandSegmenter:
         height, width = image.shape[:2]
         # SAM necesita un prompt: sin caja se usa el cuadrado del centro, como en la app.
         box = box.clip(width, height) if box is not None else self._center_box(width, height)
-        prompt = [[box.x1, box.y1, box.x2, box.y2]]
-        result = self._model.predict(image, bboxes=prompt, **self._options)[0]
+        result = self._model.predict(
+            image,
+            bboxes=[[box.x1, box.y1, box.x2, box.y2]],
+            points=[[[(box.x1 + box.x2) // 2, (box.y1 + box.y2) // 2]]],
+            labels=[[1]],  # 1 = el punto pertenece al objeto
+            **self._options,
+        )[0]
 
         mask = np.zeros((height, width), dtype=bool)
         if result.masks is not None and len(result.masks.data):
@@ -56,7 +72,8 @@ class SamHandSegmenter:
             if full.shape != (height, width):
                 full = cv2.resize(full, (width, height), interpolation=cv2.INTER_NEAREST)
             # Solo lo que cae dentro de la caja, igual que los demás segmentadores.
-            mask[box.y1 : box.y2, box.x1 : box.x2] = full[box.y1 : box.y2, box.x1 : box.x2] > 0
+            inside = _largest_blob(full[box.y1 : box.y2, box.x1 : box.x2])
+            mask[box.y1 : box.y2, box.x1 : box.x2] = inside
         return SegmentationMask(mask, self.name)
 
     def _center_box(self, width: int, height: int) -> BoundingBox:

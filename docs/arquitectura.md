@@ -115,6 +115,7 @@ Variables de entorno del backend (prefijo `LSC_`):
 | `LSC_DETECTOR` | `fake` | Adaptador de `HandDetector` |
 | `LSC_CLASSIFIER` | `fake` | Adaptador de `LetterClassifier` |
 | `LSC_HAND_SEGMENTERS` | `["hsv"]` | Lista JSON de segmentadores de mano; el primero se usa en vivo |
+| `LSC_HSV_LOWER` / `LSC_HSV_UPPER` | `[175,50,60]` / `[16,240,255]` | Rango de piel HSV |
 | `LSC_KMEANS_K` | `3` | Grupos de K-means |
 | `LSC_SCENE_SEGMENTER` | `fake` | Adaptador de `SceneSegmenter` |
 | `LSC_MODELS_DIR` | `models` | Carpeta con los pesos entrenados |

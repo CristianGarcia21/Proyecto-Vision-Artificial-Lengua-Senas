@@ -83,7 +83,7 @@ CLASSIFIERS: dict[str, Factory[LetterClassifier]] = {
 }
 HAND_SEGMENTERS: dict[str, Factory[HandSegmenter]] = {
     "sam": _sam_segmenter,
-    "hsv": lambda s: HsvSkinSegmenter(),
+    "hsv": lambda s: HsvSkinSegmenter(lower=s.hsv_lower, upper=s.hsv_upper),
     "kmeans": lambda s: KMeansHandSegmenter(variant="color", k=s.kmeans_k),
     "kmeans_gray": lambda s: KMeansHandSegmenter(variant="gray", k=s.kmeans_k),
     # Elipse en la caja de la mano: segundo método para comparar en el laboratorio (#13).
