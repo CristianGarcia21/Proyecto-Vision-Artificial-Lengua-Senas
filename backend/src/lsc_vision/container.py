@@ -51,6 +51,12 @@ def _yolo_detector(settings: Settings) -> HandDetector:
     )
 
 
+def _sam_segmenter(settings: Settings) -> HandSegmenter:
+    from lsc_vision.infrastructure.segmentation.sam import SamHandSegmenter
+
+    return SamHandSegmenter.from_models_dir(settings.models_dir, device=settings.device)
+
+
 DETECTORS: dict[str, Factory[HandDetector]] = {
     "fake": lambda s: FakeHandDetector(),
     # Sin pesos de YOLO: la mano va en el marco del centro.
@@ -62,6 +68,7 @@ CLASSIFIERS: dict[str, Factory[LetterClassifier]] = {
     "mobilenet": _mobilenet_classifier,
 }
 HAND_SEGMENTERS: dict[str, Factory[HandSegmenter]] = {
+    "sam": _sam_segmenter,
     "hsv": lambda s: HsvSkinSegmenter(),
     "kmeans": lambda s: KMeansHandSegmenter(variant="color", k=s.kmeans_k),
     "kmeans_gray": lambda s: KMeansHandSegmenter(variant="gray", k=s.kmeans_k),
